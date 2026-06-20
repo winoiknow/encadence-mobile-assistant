@@ -30,6 +30,12 @@ android {
         versionCode = 1
         versionName = "0.1.0-phase0"
 
+        // Target is exclusively arm64 Pixels on GrapheneOS, so ship only that ABI.
+        // onnxruntime-android otherwise bundles 4 ABIs; this roughly halves the APK.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+
         // speech2speech endpoint, injected at build time — see DECISIONS.md.
         buildConfigField("String", "S2S_HOST", "\"${secret("s2s.host")}\"")
         buildConfigField("String", "S2S_MODEL", "\"${secret("s2s.model")}\"")
