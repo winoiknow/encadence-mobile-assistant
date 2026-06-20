@@ -34,12 +34,19 @@ import com.homelab.voiceassistant.realtime.TurnReason
  */
 class WakeWordService : Service() {
     @Volatile private var running = false
+    @Volatile private var reloading = false
     private var thread: Thread? = null
-    private var detector: WakeWordDetector? = null
+    @Volatile private var detector: WakeWordDetector? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_RELOAD && running) {
+            Thread({ reloadDetector() }, "wake-reload").start()
+            return START_STICKY
+        }
+        // A RELOAD that arrives while not running falls through to a normal (fresh) start,
+        // which builds the detector from the current config and calls startForeground.
         if (running) return START_STICKY
         startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
 
@@ -78,6 +85,19 @@ class WakeWordService : Service() {
         )
     }
 
+    private fun reloadDetector() {
+        reloading = true
+        try {
+            detector?.close()
+            buildDetector()
+            Log.i(TAG, "detector reloaded from current WakeConfig")
+        } catch (t: Throwable) {
+            Log.e(TAG, "detector reload failed: ${t.message}", t)
+        } finally {
+            reloading = false
+        }
+    }
+
     private fun onWakeDetected() {
         Log.i(TAG, "wake detected -> starting realtime turn")
         // ConversationController raises the MicArbiter exclusive flag; the capture loop releases
@@ -106,6 +126,7 @@ class WakeWordService : Service() {
                 Thread.sleep(50)
                 continue
             }
+            if (reloading) { Thread.sleep(20); continue } // detector swapping; don't feed it
             if (record == null) {
                 record = AudioRecord(
                     MediaRecorder.AudioSource.VOICE_RECOGNITION, captureRate,
@@ -155,9 +176,15 @@ class WakeWordService : Service() {
         private const val TAG = "WakeWordService"
         private const val CHANNEL = "wake_word"
         private const val NOTIF_ID = 42
+        const val ACTION_RELOAD = "com.homelab.voiceassistant.wake.RELOAD"
 
         fun start(context: Context) {
-            val i = Intent(context, WakeWordService::class.java)
+            ContextCompat.startForegroundService(context, Intent(context, WakeWordService::class.java))
+        }
+
+        /** Rebuild the detector from the current WakeConfig (call after changing the model). */
+        fun reload(context: Context) {
+            val i = Intent(context, WakeWordService::class.java).setAction(ACTION_RELOAD)
             ContextCompat.startForegroundService(context, i)
         }
     }

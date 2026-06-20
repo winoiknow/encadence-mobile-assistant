@@ -14,4 +14,16 @@
     <string name="hint_token">Bearer token (leave blank if none)</string>
     <string name="action_save">Save</string>
     <string name="saved">Saved</string>
+
+    <string name="wake_section">Wake word</string>
+    <string name="wake_subtitle">Choose the built-in keyword or supply a custom openWakeWord .onnx model. Stored on this device only.</string>
+    <string name="wake_builtin">Built-in: “Hey Jarvis”</string>
+    <string name="wake_custom">Custom model (.onnx)</string>
+    <string name="wake_url_hint">https://…/your-model.onnx</string>
+    <string name="wake_import_url">Import URL</string>
+    <string name="wake_pick_file">Pick file</string>
+    <string name="wake_importing">Importing…</string>
+    <string name="wake_imported">Custom model imported</string>
+    <string name="wake_no_custom">No custom model imported yet</string>
+    <string name="wake_custom_active">Custom model active</string>
 </resources>

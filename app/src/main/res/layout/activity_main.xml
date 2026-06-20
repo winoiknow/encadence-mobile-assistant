@@ -9,64 +9,67 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_title"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:paddingBottom="4dp" />
+        <!-- Server -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/settings_title" android:textSize="22sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/settings_subtitle" android:textSize="14sp"
+            android:paddingTop="2dp" android:paddingBottom="16dp" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_subtitle"
-            android:textSize="14sp"
-            android:paddingBottom="20dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/label_host" />
-        <EditText
-            android:id="@+id/host"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/hint_host"
-            android:inputType="textUri"
-            android:autofillHints="" />
+        <EditText android:id="@+id/host" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="@string/hint_host"
+            android:inputType="textUri" android:autofillHints="" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/label_model"
-            android:paddingTop="12dp" />
-        <EditText
-            android:id="@+id/model"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/hint_model"
-            android:inputType="text"
-            android:autofillHints="" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/label_model" android:paddingTop="12dp" />
+        <EditText android:id="@+id/model" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="@string/hint_model"
+            android:inputType="text" android:autofillHints="" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/label_token"
-            android:paddingTop="12dp" />
-        <EditText
-            android:id="@+id/token"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/hint_token"
-            android:inputType="textPassword"
-            android:autofillHints="" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/label_token" android:paddingTop="12dp" />
+        <EditText android:id="@+id/token" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="@string/hint_token"
+            android:inputType="textPassword" android:autofillHints="" />
 
-        <Button
-            android:id="@+id/save"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+        <!-- Wake word -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/wake_section" android:textSize="22sp" android:textStyle="bold"
+            android:paddingTop="28dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/wake_subtitle" android:textSize="14sp"
+            android:paddingTop="2dp" android:paddingBottom="8dp" />
+
+        <RadioGroup android:id="@+id/wakeMode" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <RadioButton android:id="@+id/rbBuiltin" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/wake_builtin" />
+            <RadioButton android:id="@+id/rbCustom" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/wake_custom" />
+        </RadioGroup>
+
+        <EditText android:id="@+id/wakeUrl" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="@string/wake_url_hint"
+            android:inputType="textUri" android:autofillHints="" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:paddingTop="4dp">
+            <Button android:id="@+id/importUrl" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="@string/wake_import_url" />
+            <Button android:id="@+id/pickFile" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="@string/wake_pick_file" />
+        </LinearLayout>
+        <TextView android:id="@+id/wakeStatus" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="13sp" android:paddingTop="4dp" />
+
+        <TextView android:id="@+id/thresholdLabel" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:paddingTop="12dp" />
+        <SeekBar android:id="@+id/threshold" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:max="100" />
+
+        <Button android:id="@+id/save" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="24dp"
             android:text="@string/action_save" />
     </LinearLayout>
 </ScrollView>
