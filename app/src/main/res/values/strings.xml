@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">Voice Assistant</string>
     <string name="assist_listening">Listening…</string>
+    <string name="wake_notif_title">Voice Assistant</string>
+    <string name="wake_notif_text">Listening for the wake word</string>
 
     <string name="settings_title">Server configuration</string>
     <string name="settings_subtitle">Point the assistant at your speech2speech server. Stored on this device only.</string>

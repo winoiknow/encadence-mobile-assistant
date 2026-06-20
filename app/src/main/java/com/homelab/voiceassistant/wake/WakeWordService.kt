@@ -1,0 +1,164 @@
+package com.homelab.voiceassistant.wake
+
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.IBinder
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import ai.onnxruntime.OrtEnvironment
+import com.homelab.voiceassistant.R
+import com.homelab.voiceassistant.audio.AudioResampler
+import com.homelab.voiceassistant.config.WakeConfig
+import com.homelab.voiceassistant.realtime.ConversationController
+import com.homelab.voiceassistant.realtime.TurnReason
+
+/**
+ * Always-listening wake-word microphone foreground service (DECISIONS.md decision 1; source §6).
+ * Captures at 48 kHz, downsamples 48->16 kHz, and feeds [OpenWakeWordDetector]. On detection it
+ * starts a realtime turn; the [MicArbiter] flag (raised by the realtime path) makes this loop
+ * release the mic for the duration of the turn and reacquire it afterward.
+ *
+ * Must be started from a permitted starter (VoiceInteractionService.onReady or a foreground
+ * Activity) — Android 14+ forbids starting a mic FGS from the background.
+ */
+class WakeWordService : Service() {
+    @Volatile private var running = false
+    private var thread: Thread? = null
+    private var detector: WakeWordDetector? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (running) return START_STICKY
+        startForeground(NOTIF_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.w(TAG, "RECORD_AUDIO not granted — wake service idle")
+            return START_STICKY
+        }
+
+        try {
+            buildDetector()
+        } catch (t: Throwable) {
+            Log.e(TAG, "failed to build wake detector: ${t.message}", t)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        running = true
+        thread = Thread({ captureLoop() }, "wake-capture").apply { start() }
+        Log.i(TAG, "wake word service started")
+        return START_STICKY
+    }
+
+    private fun buildDetector() {
+        val env = OrtEnvironment.getEnvironment()
+        val store = WakeModelStore(this)
+        val config = WakeConfig(this)
+        detector = OpenWakeWordDetector(
+            env = env,
+            melModel = store.melModel(),
+            embeddingModel = store.embeddingModel(),
+            classifierModel = store.classifierModel(config),
+            threshold = config.threshold,
+            onWake = { onWakeDetected() },
+        )
+    }
+
+    private fun onWakeDetected() {
+        Log.i(TAG, "wake detected -> starting realtime turn")
+        // ConversationController raises the MicArbiter exclusive flag; the capture loop releases
+        // the mic on its next iteration and reacquires it when the turn ends.
+        ConversationController.startTurn(applicationContext, TurnReason.WAKE_WORD)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun captureLoop() {
+        val captureRate = 48_000
+        val resampler = AudioResampler(3) // 48 -> 16 kHz
+        val minBuf = AudioRecord.getMinBufferSize(
+            captureRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+        )
+        val frame = ShortArray(captureRate / 25) // ~40 ms
+        var record: AudioRecord? = null
+
+        fun release() {
+            record?.let { runCatching { it.stop() }; it.release() }
+            record = null
+        }
+
+        while (running) {
+            if (MicArbiter.realtimeActive) {
+                if (record != null) { release(); Log.i(TAG, "mic yielded to realtime turn") }
+                Thread.sleep(50)
+                continue
+            }
+            if (record == null) {
+                record = AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION, captureRate,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                    maxOf(minBuf, captureRate / 5 * 2),
+                )
+                if (record!!.state != AudioRecord.STATE_INITIALIZED) {
+                    Log.e(TAG, "AudioRecord init failed"); release(); Thread.sleep(500); continue
+                }
+                record!!.startRecording()
+                Log.i(TAG, "wake mic listening (${captureRate}Hz -> 16kHz)")
+            }
+            val n = record!!.read(frame, 0, frame.size)
+            if (n > 0) {
+                val pcm16 = resampler.process(frame, n)
+                detector?.accept(pcm16, pcm16.size)
+            }
+        }
+        release()
+    }
+
+    override fun onDestroy() {
+        running = false
+        thread?.join(300)
+        detector?.close()
+        detector = null
+        Log.i(TAG, "wake word service stopped")
+        super.onDestroy()
+    }
+
+    private fun buildNotification(): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Wake word", NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+        return NotificationCompat.Builder(this, CHANNEL)
+            .setContentTitle(getString(R.string.wake_notif_title))
+            .setContentText(getString(R.string.wake_notif_text))
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        private const val TAG = "WakeWordService"
+        private const val CHANNEL = "wake_word"
+        private const val NOTIF_ID = 42
+
+        fun start(context: Context) {
+            val i = Intent(context, WakeWordService::class.java)
+            ContextCompat.startForegroundService(context, i)
+        }
+    }
+}

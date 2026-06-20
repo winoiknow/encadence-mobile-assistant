@@ -296,6 +296,12 @@ reboots, and battery optimization.
   resume cleanly mid-conversation where possible.
 - **Barge-in:** on `input_audio_buffer.speech_started` (or the server's equivalent), flush the
   `AudioTrack` so the user can interrupt the assistant mid-utterance (§7.3).
+- **Echo cancellation + turn-taking (deferred from Phase 3).** Observed in Phase 3: with no AEC,
+  the mic captures the assistant's own playback, which fires `speech_started` and keeps a wake
+  turn from auto-closing (it ran to the 60 s max-duration cap instead of the ~6 s follow-up
+  window). Fix needs acoustic echo cancellation (e.g. `AudioRecord` with
+  `VOICE_COMMUNICATION` source + `AcousticEchoCanceler`, or server-side AEC) and/or gating mic
+  input during playback. Until then the turn lifecycle is functional but "wonky".
 - **Boot restart:** `BootReceiver` (`RECEIVE_BOOT_COMPLETED`) restarts the wake-word listener
   after reboot.
 - **Battery survival:** onboarding asks for **battery: Unrestricted** and optionally

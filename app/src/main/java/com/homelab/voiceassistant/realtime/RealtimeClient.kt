@@ -37,6 +37,8 @@ class RealtimeClient(
         fun onSessionReady()
         fun onAudioDelta(pcm24: ByteArray)
         fun onSpeechStarted()
+        /** The model finished a response (response.done). */
+        fun onResponseDone()
         fun onError(message: String)
         fun onClosed()
     }
@@ -135,6 +137,10 @@ class RealtimeClient(
                 if (b64 != null) callbacks.onAudioDelta(Base64.decode(b64, Base64.NO_WRAP))
             }
             type == "input_audio_buffer.speech_started" -> callbacks.onSpeechStarted()
+            type == "response.done" -> {
+                Log.d(TAG, "<= response.done")
+                callbacks.onResponseDone()
+            }
             type == "error" -> {
                 Log.e(TAG, "<= error: $text")
                 callbacks.onError(text)

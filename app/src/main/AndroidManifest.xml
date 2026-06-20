@@ -11,6 +11,11 @@
          the in-app request flow lands in Phase 6 (grant via adb for now). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Phase 3: always-on wake-word microphone foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:allowBackup="false"
         android:icon="@android:drawable/sym_def_app_icon"
@@ -57,5 +62,11 @@
                 android:name="android.speech"
                 android:resource="@xml/recognition_service" />
         </service>
+
+        <!-- Phase 3: wake-word mic foreground service -->
+        <service
+            android:name=".wake.WakeWordService"
+            android:foregroundServiceType="microphone"
+            android:exported="false" />
     </application>
 </manifest>

@@ -7,11 +7,14 @@ import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.audio.AudioCapture
-import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.audio.AudioPlayer
+import com.homelab.voiceassistant.config.ServerConfig
+import com.homelab.voiceassistant.wake.MicArbiter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Why a turn was started — useful for logging and, later, UI/behavior differences. */
 enum class TurnReason { ASSIST_GESTURE, WAKE_WORD }
@@ -30,10 +33,18 @@ object ConversationController {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** After the model finishes a wake-word turn, wait this long for a follow-up before closing. */
+    private const val FOLLOWUP_MS = 6_000L
+    /** Hard safety cap so a turn can never hold the mic/session forever. */
+    private const val MAX_TURN_MS = 60_000L
+
     private var client: RealtimeClient? = null
     private var capture: AudioCapture? = null
     private var player: AudioPlayer? = null
     @Volatile private var active = false
+    @Volatile private var turnId = 0
+    @Volatile private var followupGen = 0
+    private var reason: TurnReason = TurnReason.ASSIST_GESTURE
 
     fun startTurn(context: Context, reason: TurnReason) {
         if (active) {
@@ -54,6 +65,18 @@ object ConversationController {
 
         Log.i(TAG, "startTurn(reason=$reason)")
         active = true
+        this.reason = reason
+        val myTurn = ++turnId
+        MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
+
+        // Safety net: never let a turn hold the mic/session past the cap.
+        scope.launch {
+            delay(MAX_TURN_MS)
+            if (active && turnId == myTurn) {
+                Log.i(TAG, "turn $myTurn hit max duration — ending")
+                endTurn()
+            }
+        }
 
         val pl = AudioPlayer().also { it.start() }
         player = pl
@@ -78,7 +101,24 @@ object ConversationController {
 
             override fun onAudioDelta(pcm24: ByteArray) = pl.write(pcm24)
 
-            override fun onSpeechStarted() = pl.flush() // barge-in
+            override fun onSpeechStarted() {
+                pl.flush()        // barge-in
+                followupGen++     // user is speaking again — cancel any pending follow-up close
+            }
+
+            override fun onResponseDone() {
+                // Wake turns have no UI to dismiss: after the reply, wait a short follow-up window
+                // for the user to continue; close if they stay quiet. Assist turns end via onHide.
+                if (reason != TurnReason.WAKE_WORD) return
+                val gen = ++followupGen
+                scope.launch {
+                    delay(FOLLOWUP_MS)
+                    if (active && turnId == myTurn && followupGen == gen) {
+                        Log.i(TAG, "wake turn idle after response — closing")
+                        endTurn()
+                    }
+                }
+            }
 
             override fun onError(message: String) {
                 Log.e(TAG, "realtime error — ending turn: $message")
@@ -105,5 +145,6 @@ object ConversationController {
         capture?.stop(); capture = null
         client?.close(); client = null
         player?.stop(); player = null
+        MicArbiter.endExclusive() // let the wake-word loop reacquire the mic
     }
 }

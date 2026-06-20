@@ -2,6 +2,7 @@ package com.homelab.voiceassistant.voice
 
 import android.service.voice.VoiceInteractionService
 import android.util.Log
+import com.homelab.voiceassistant.wake.WakeWordService
 
 /**
  * Entry point the system binds when this app is the default Digital assistant.
@@ -16,7 +17,8 @@ class AssistantInteractionService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
         Log.i(TAG, "VoiceInteractionService ready (selected as Digital assistant)")
-        // Phase 3: start the wake-word mic FGS from here (permitted starter).
+        // Permitted-starter context for the mic FGS (Android 14+). Start always-on wake listening.
+        WakeWordService.start(this)
     }
 
     companion object {
