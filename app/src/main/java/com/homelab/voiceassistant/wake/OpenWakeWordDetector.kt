@@ -26,9 +26,18 @@ class OpenWakeWordDetector(
     private val onWake: () -> Unit,
 ) : WakeWordDetector {
 
-    private val melSession: OrtSession = env.createSession(melModel)
-    private val embSession: OrtSession = env.createSession(embeddingModel)
-    private val clsSession: OrtSession = env.createSession(classifierModel)
+    // Single-threaded with spinning disabled: the always-on detector runs inference ~12x/sec,
+    // and onnxruntime's default thread pool spin-waits between runs, which pegs CPU/battery.
+    // One thread + no spinning lets the cores sleep between steps (the models are tiny).
+    private val sessionOpts = OrtSession.SessionOptions().apply {
+        setIntraOpNumThreads(1)
+        setInterOpNumThreads(1)
+        addConfigEntry("session.intra_op.allow_spinning", "0")
+        addConfigEntry("session.inter_op.allow_spinning", "0")
+    }
+    private val melSession: OrtSession = env.createSession(melModel, sessionOpts)
+    private val embSession: OrtSession = env.createSession(embeddingModel, sessionOpts)
+    private val clsSession: OrtSession = env.createSession(classifierModel, sessionOpts)
     private val ortEnv = env
 
     private val melInputName = melSession.inputNames.first()
@@ -224,6 +233,7 @@ class OpenWakeWordDetector(
         runCatching { melSession.close() }
         runCatching { embSession.close() }
         runCatching { clsSession.close() }
+        runCatching { sessionOpts.close() }
     }
 
     private companion object {

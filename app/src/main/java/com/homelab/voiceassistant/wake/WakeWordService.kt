@@ -182,6 +182,11 @@ class WakeWordService : Service() {
             ContextCompat.startForegroundService(context, Intent(context, WakeWordService::class.java))
         }
 
+        /** Stop always-listening (releases the mic and ends inference). */
+        fun stop(context: Context) {
+            context.stopService(Intent(context, WakeWordService::class.java))
+        }
+
         /** Rebuild the detector from the current WakeConfig (call after changing the model). */
         fun reload(context: Context) {
             val i = Intent(context, WakeWordService::class.java).setAction(ACTION_RELOAD)

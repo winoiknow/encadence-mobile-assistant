@@ -16,6 +16,7 @@
     <string name="saved">Saved</string>
 
     <string name="wake_section">Wake word</string>
+    <string name="wake_enabled">Wake word detection</string>
     <string name="wake_subtitle">Choose the built-in keyword or supply a custom openWakeWord .onnx model. Stored on this device only.</string>
     <string name="wake_builtin">Built-in: “Hey Jarvis”</string>
     <string name="wake_custom">Custom model (.onnx)</string>

@@ -8,6 +8,7 @@ import android.widget.EditText
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +41,7 @@ class MainActivity : AppCompatActivity() {
         val host = findViewById<EditText>(R.id.host)
         val model = findViewById<EditText>(R.id.model)
         val token = findViewById<EditText>(R.id.token)
+        val wakeEnabled = findViewById<Switch>(R.id.wakeEnabled)
         val mode = findViewById<RadioGroup>(R.id.wakeMode)
         val url = findViewById<EditText>(R.id.wakeUrl)
         val threshold = findViewById<SeekBar>(R.id.threshold)
@@ -48,6 +50,13 @@ class MainActivity : AppCompatActivity() {
         host.setText(server.host)
         model.setText(server.model)
         token.setText(server.token)
+
+        wakeEnabled.isChecked = wake.enabled
+        wakeEnabled.setOnCheckedChangeListener { _, checked ->
+            wake.enabled = checked
+            if (checked) WakeWordService.start(this) else WakeWordService.stop(this)
+            toast(if (checked) "Wake detection on" else "Wake detection off")
+        }
 
         mode.check(if (wake.mode == WakeConfig.MODE_CUSTOM) R.id.rbCustom else R.id.rbBuiltin)
         threshold.progress = (wake.threshold * 100).toInt()
@@ -80,7 +89,7 @@ class MainActivity : AppCompatActivity() {
                 WakeConfig.MODE_BUILTIN
             }
             wake.threshold = threshold.progress / 100f
-            WakeWordService.reload(this) // apply the new model/threshold
+            if (wake.enabled) WakeWordService.reload(this) else WakeWordService.stop(this)
             toast(getString(R.string.saved))
         }
     }
@@ -96,7 +105,7 @@ class MainActivity : AppCompatActivity() {
                     wake.customName = WakeModelStore.CUSTOM_NAME
                     findViewById<RadioGroup>(R.id.wakeMode).check(R.id.rbCustom)
                     refreshWakeStatus()
-                    WakeWordService.reload(this)
+                    if (wake.enabled) WakeWordService.reload(this)
                     toast(getString(R.string.wake_imported))
                 } else {
                     toast(result.error ?: "Import failed")

@@ -42,6 +42,10 @@
             android:text="@string/wake_subtitle" android:textSize="14sp"
             android:paddingTop="2dp" android:paddingBottom="8dp" />
 
+        <Switch android:id="@+id/wakeEnabled" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/wake_enabled"
+            android:paddingTop="4dp" android:paddingBottom="8dp" />
+
         <RadioGroup android:id="@+id/wakeMode" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="vertical">
             <RadioButton android:id="@+id/rbBuiltin" android:layout_width="wrap_content"

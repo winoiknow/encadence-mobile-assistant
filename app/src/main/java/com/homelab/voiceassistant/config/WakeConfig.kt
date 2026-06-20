@@ -10,6 +10,11 @@ import android.content.Context
 class WakeConfig(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** Master on/off for always-listening wake detection (saves CPU/battery when off). */
+    var enabled: Boolean
+        get() = prefs.getBoolean(KEY_ENABLED, true)
+        set(v) = prefs.edit().putBoolean(KEY_ENABLED, v).apply()
+
     /** "builtin" or "custom". */
     var mode: String
         get() = prefs.getString(KEY_MODE, MODE_BUILTIN) ?: MODE_BUILTIN
@@ -35,6 +40,7 @@ class WakeConfig(context: Context) {
         const val DEFAULT_BUILTIN = "hey_jarvis_v0.1"
         const val DEFAULT_THRESHOLD = 0.5f
         private const val PREFS = "wake_config"
+        private const val KEY_ENABLED = "enabled"
         private const val KEY_MODE = "mode"
         private const val KEY_BUILTIN = "builtin"
         private const val KEY_CUSTOM = "custom"

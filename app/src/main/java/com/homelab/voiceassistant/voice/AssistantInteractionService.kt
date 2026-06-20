@@ -2,6 +2,7 @@ package com.homelab.voiceassistant.voice
 
 import android.service.voice.VoiceInteractionService
 import android.util.Log
+import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.wake.WakeWordService
 
 /**
@@ -17,8 +18,9 @@ class AssistantInteractionService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
         Log.i(TAG, "VoiceInteractionService ready (selected as Digital assistant)")
-        // Permitted-starter context for the mic FGS (Android 14+). Start always-on wake listening.
-        WakeWordService.start(this)
+        // Permitted-starter context for the mic FGS (Android 14+). Start wake listening only if
+        // the user has it enabled (the toggle lets them stop the CPU/battery cost entirely).
+        if (WakeConfig(this).enabled) WakeWordService.start(this)
     }
 
     companion object {
