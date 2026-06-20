@@ -232,22 +232,30 @@ handoff between the detector and the realtime turn.
 
 ---
 
-## Phase 4 — Phone functions as model tools
+## Phase 4 — Phone functions as device-tool webhooks
 
-**Objective:** function-calling drives real Android actions. Build the `ToolRouter` framework
-once, then add tools **one at a time** in the order the source recommends.
+**Objective:** the model drives real Android actions. **Architecture (revised from source §8):**
+the realtime harness can't forward function calls to the client, so device actions are delivered
+as **webhooks from the Hermes agent to a token-secured HTTP server on the phone** — contract in
+[DEVICE_TOOLS.md](DEVICE_TOOLS.md). Build the `ToolRouter` once, expose it over the webhook
+server, then implement tools **one at a time**.
 
 ### Scope / tasks
 
 **Framework first:**
-- Declare tools in `session.update` (§8). Handle `response.function_call_arguments.done`:
-  parse `name` + JSON `arguments`, dispatch to `ToolRouter`, reply with
-  `conversation.item.create` (`function_call_output`, `call_id`, `output`), then
-  `response.create` so the model speaks the result (§8 reply pattern).
-- Add a hidden debug entry point (debug Activity or `adb shell am broadcast`) that calls
-  `ToolRouter.handle("<tool>", {...})` directly, so each tool can be validated without
-  round-tripping the model (§10).
-- Each tool requests its runtime permission at first use.
+- **Webhook server on the device:** a small embedded HTTP server (NanoHTTPD) bound to the LAN on
+  a configurable port (default 8767), running in a foreground service so Hermes can reach it.
+  Routes `POST /tool/<name>` → `ToolRouter`, plus `GET /health`.
+- **Token security:** generate a random device token on first run; require
+  `Authorization: Bearer <token>` on every tool call (401 otherwise). Shown in Settings so the
+  user can paste it into the Hermes skill config.
+- **`ToolRouter`:** parse JSON args, run the Android action, return the JSON result shape from the
+  contract. Each tool requests/uses its runtime permission.
+- **Config UI:** show the device's webhook base URL (IP:port), the token (copyable), and an
+  enable toggle. Hermes side (the skill that POSTs these webhooks) is the user's to wire from
+  [DEVICE_TOOLS.md](DEVICE_TOOLS.md).
+- **`curl` is the test harness:** the dev PC is on the same LAN, so each endpoint is verified by
+  curling it with the token — no Hermes round-trip needed to validate the device side.
 
 **Tools in build order (§11):**
 1. **`lookup_contact`** (`READ_CONTACTS`) — resolve name → numbers via
@@ -263,8 +271,8 @@ once, then add tools **one at a time** in the order the source recommends.
 5. **`navigate`** — `geo:` and `google.navigation:` intents to Organic Maps/OsmAnd (§8.4);
    `ACCESS_FINE_LOCATION` for "navigate from here"/"where am I" via OS `LocationManager`
    (no fused/Google location).
-- Enforce the system instruction's safety rule: **confirm destructive actions verbally before
-  calling the tool** (placing calls, sending SMS).
+- Destructive-action confirmation (call/SMS) is enforced **Hermes-side** — the model confirms
+  verbally before issuing the webhook (noted in [DEVICE_TOOLS.md](DEVICE_TOOLS.md)).
 
 **Stretch (deferred from Phase 0 decision 3 — build only if a concrete need surfaces):**
 - Take the **default dialer** role (`android.app.role.DIALER`) for call screening / in-call UI,
@@ -274,15 +282,17 @@ once, then add tools **one at a time** in the order the source recommends.
   MMS is actually required.
 
 ### Deliverables
-- Each tool demoable in isolation via the debug entry point.
-- End-to-end: "&lt;wake-word&gt;, call &lt;contact&gt;" → wake → socket turn → `lookup_contact` →
-  `place_call` → `ACTION_CALL`.
+- Token-secured webhook server on the device implementing the [DEVICE_TOOLS.md](DEVICE_TOOLS.md)
+  contract; each tool demoable by `curl` from the LAN.
+- Settings shows the webhook URL + token; once the Hermes skill is wired, end-to-end:
+  "call &lt;contact&gt;" → Hermes → `POST /tool/lookup_contact` → `POST /tool/place_call` → call placed.
 
 ### Exit criteria
-- All five tools succeed via the debug entry point and via spoken end-to-end flow.
-- Destructive actions (call/SMS) require a verbal confirmation turn before executing.
+- Each `POST /tool/<name>` with a valid token performs the Android action and returns the
+  contract's JSON; a missing/wrong token returns 401.
 - `navigate` opens the F-Droid maps app with the correct destination; graceful fallback from
   `google.navigation:` to `geo:` when no handler resolves.
+- The webhook server is reachable on the LAN while running and is gated by the enable toggle.
 
 ---
 
