@@ -17,15 +17,19 @@ in the path.
 
 ## Status
 
-**Phase 2 — Realtime speech-to-speech socket: complete.** A full spoken round-trip works on a
-GrapheneOS Pixel 8 Pro: assist trigger → `RealtimeClient` opens a TLS WebSocket to the s2s
-server → `session.created` → mic streams (48→24 kHz) → the model's reply streams back as 24 kHz
-audio and plays. Server config is entered **on-device** (Settings UI → `ServerConfig`), not baked
-into the APK. The mic opens only after the server accepts the session, and any fatal error tears
-the turn down.
+**Phase 3 — Wake word (openWakeWord): complete.** Hands-free "Hey Jarvis" on a GrapheneOS
+Pixel 8 Pro starts a realtime turn fully offline at rest. `WakeWordService` (mic FGS, started
+from `onReady`) captures 48 kHz → 48→16 kHz → `OpenWakeWordDetector` (mel → embedding →
+classifier ONNX chain on onnxruntime 1.26, 16 KB-aligned). A `MicArbiter` hands the mic between
+wake and realtime capture so they never collide. The wake model is the bundled built-in
+(`hey_jarvis`) or a **custom `.onnx`** imported on-device by **file pick or URL** (validated,
+copied into app storage), selectable in Settings with a detection-threshold slider.
 
-Phases 0 (foundations) and 1 (assistant role) are also complete. Next: Phase 3 (wake word —
-openWakeWord).
+Phases 0 (foundations), 1 (assistant role), and 2 (realtime s2s socket; on-device server config)
+are also complete. Next: Phase 4 (phone function tools).
+
+**Known/deferred:** turn auto-close runs to the safety cap because there's no echo cancellation
+(the assistant's playback re-triggers VAD) — addressed in Phase 5 (AEC/turn-taking).
 
 **Observed s2s event dialect** (pinned during Phase 2; the client is tolerant but for reference):
 the server emits `session.created` (no `session.updated`), `input_audio_buffer.speech_started/stopped`,
