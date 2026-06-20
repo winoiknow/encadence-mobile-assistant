@@ -38,6 +38,8 @@ class RealtimeClient(
         /** Server accepted and configured the session (session.created/updated) — safe to capture. */
         fun onSessionReady()
         fun onAudioDelta(pcm24: ByteArray)
+        /** Final transcript of what the user said (input_audio_transcription.completed). */
+        fun onUserTranscript(text: String)
         fun onSpeechStarted()
         /** The model began a new response (response.created) — e.g. a tool-driven follow-up. */
         fun onResponseStarted()
@@ -203,6 +205,12 @@ class RealtimeClient(
                     json.parseToJsonElement(text).jsonObject["delta"]?.jsonPrimitive?.content
                 }.getOrNull()
                 if (b64 != null) callbacks.onAudioDelta(Base64.decode(b64, Base64.NO_WRAP))
+            }
+            type == "conversation.item.input_audio_transcription.completed" -> {
+                val transcript = runCatching {
+                    json.parseToJsonElement(text).jsonObject["transcript"]?.jsonPrimitive?.content
+                }.getOrNull()
+                if (!transcript.isNullOrBlank()) callbacks.onUserTranscript(transcript)
             }
             type == "input_audio_buffer.speech_started" -> callbacks.onSpeechStarted()
             type == "response.created" -> {

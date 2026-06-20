@@ -427,6 +427,24 @@ real grant state (e.g. correctly flags battery as the one outstanding item). Ret
 acceptable false-accept / false-reject rates and low wake→turn latency. This is now a tuning
 phase, not a vendor swap (openWakeWord was locked in Phase 0).
 
+### Immediate turn-control safety (DONE — prompted by a live false-wake loop)
+
+A false wake on background noise left a turn with no manual escape, and the hot mic kept feeding
+the LLM from ambient sound. Fixed before tuning:
+- **Modal, centered cancel overlay:** `TurnOverlay` is now a full-screen modal — a dimmed scrim
+  plus a centered card (status label + waveform + a large red **Stop** button) instead of a small
+  bottom strip. The window is touchable (`FLAG_NOT_FOCUSABLE`, no `FLAG_NOT_TOUCHABLE`) so **Stop**
+  hard-cancels the turn (`endTurn`). For wake-word turns the overlay is topmost; for assist-gesture
+  turns the VoiceInteractionSession window sits above it, but those already cancel via Back/Home
+  (`AssistantSession.onHide → endTurn`). Verified the window stack and both close paths on-device.
+- **Spoken "goodbye" closer:** `RealtimeClient` surfaces `input_audio_transcription.completed`;
+  `ConversationController.onUserTranscript` matches a closer phrase ("goodbye"/"good bye"/"good-bye")
+  and calls `endTurn()` immediately — closing the socket and returning the mic to the wake detector
+  instead of leaving it hot through the 6 s follow-up window (where background noise can re-loop).
+  Transcript plumbing verified live (transcripts logged); the socket recycles on the next wake.
+- *Follow-up:* consider making the closer phrase(s) user-configurable and shortening or adapting
+  the follow-up window under sustained ambient noise.
+
 ### Scope / tasks
 - Train or refine the custom keyword model; evaluate against built-in baselines.
 - Sweep the detection score threshold; measure false-accept (random speech / TV / silence) vs.

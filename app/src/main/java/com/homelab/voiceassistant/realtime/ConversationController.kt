@@ -92,7 +92,7 @@ object ConversationController {
         try {
         MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
         routeToSpeaker(context)     // voice-comm path (for AEC) but output to the loudspeaker
-        TurnOverlay.show(context)   // floating waveform: visual cue of listen/speak state
+        TurnOverlay.show(context) { endTurn() } // modal waveform + Stop button: always cancellable
 
         // Safety net: never let a turn hold the mic/session past the cap.
         scope.launch {
@@ -135,6 +135,16 @@ object ConversationController {
             override fun onAudioDelta(pcm24: ByteArray) {
                 pl.write(pcm24)
                 TurnOverlay.level(PcmUtil.rms(pcm24)) // blue: assistant speaking
+            }
+
+            override fun onUserTranscript(text: String) {
+                Log.i(TAG, "user transcript: \"$text\"")
+                // Spoken closer ("goodbye") ends the turn at once and recycles the socket, instead
+                // of leaving the mic hot for the follow-up window where background noise can loop.
+                if (isCloserPhrase(text)) {
+                    Log.i(TAG, "closer phrase detected — ending turn now")
+                    endTurn()
+                }
             }
 
             override fun onSpeechStarted() {
@@ -203,6 +213,14 @@ object ConversationController {
         runCatching { TurnOverlay.hide() }
         runCatching { restoreAudioRoute() }
         MicArbiter.endExclusive() // always release — even if a step above threw
+    }
+
+    /** Spoken closers that end a turn immediately (matched case-insensitively in the transcript). */
+    private val CLOSERS = listOf("goodbye", "good bye", "good-bye")
+
+    private fun isCloserPhrase(text: String): Boolean {
+        val t = text.lowercase()
+        return CLOSERS.any { t.contains(it) }
     }
 
     /**
