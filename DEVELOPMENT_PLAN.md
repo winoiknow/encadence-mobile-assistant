@@ -181,11 +181,33 @@ handoff between the detector and the realtime turn.
   device.
 - openWakeWord integration per §6 (openWakeWord variant): run the **48 kHz** `AudioRecord` loop,
   **downsample 48→16 kHz** (openWakeWord operates on 16 kHz), feed those frames through the ONNX
-  model via `onnxruntime-android`, threshold the detection score, and call
-  `ConversationController.startTurn(reason = WAKE_WORD)` on detection. Own the melspectrogram
-  preprocessing and ship the model + the custom keyword model in `assets/`.
+  pipeline via `onnxruntime-android`, threshold the detection score, and call
+  `ConversationController.startTurn(reason = WAKE_WORD)` on detection. openWakeWord runs **three**
+  ONNX models: a shared `melspectrogram.onnx` and `embedding_model.onnx` (framework models, always
+  bundled in `assets/`), plus the **wakeword classifier** model (built-in or custom, below).
 - Expose the detector behind a `WakeWordDetector` interface so the keyword model, score
   threshold, and preprocessing can be tuned without touching the mic arbiter.
+
+- **Wake-word model management (built-in default + custom, configured on-device).** Mirrors the
+  server-config approach — the active wake model is **per-user runtime data**, set in the same
+  on-device Settings, never hard-baked as the only option.
+  - **Built-in (testing & shipping default):** ship one or more pretrained openWakeWord
+    classifiers in `assets/wakeword/` (default: `hey_jarvis`, swappable). Selectable by name.
+  - **Custom `.onnx`:** the user supplies their own classifier two ways, for ease of use:
+    1. **Point to a local file** — Storage Access Framework (`ACTION_OPEN_DOCUMENT`, content URI;
+       no storage permission needed).
+    2. **Download from a URL** — fetched via OkHttp (`INTERNET` already declared).
+  - **Copy-on-configure:** whichever path is used, the model is **copied/downloaded into
+    app-private storage** (`filesDir/wakeword/<name>.onnx`) and the detector loads it from there at
+    runtime — never directly from the external location (survives source moves; no runtime URI/SAF
+    or network dependency; consistent with network-free-at-rest).
+  - **Validation:** accept **`.onnx` only**; a `.tflite` (or non-ONNX) file triggers an explicit
+    error (the ONNX runtime path can't load TFLite). Validate the model **loads in onnxruntime at
+    configure time** before activating it, and report success/failure in the UI.
+  - **Config storage:** extend the on-device config (`WakeConfig`, alongside `ServerConfig`) with
+    `mode` (built-in name vs. custom), the active model id/path, and the detection threshold.
+    Settings UI: a model picker (built-ins + "Custom…"), a file-pick button and a URL field for
+    custom, and a sensitivity control (tuned in Phase 7).
 - **Mic ownership rule (§6):** never run wake-word capture and realtime capture on the same
   `AudioRecord` simultaneously. On detection, stop the detector's capture loop, hand the mic to
   `RealtimeClient`, and resume detection after the turn ends. Implement this as a single arbiter
@@ -194,10 +216,14 @@ handoff between the detector and the realtime turn.
 - `BootReceiver` (§4.3) registered (full boot-restart behavior is finished in Phase 5).
 
 ### Deliverables
-- Say the keyword with the screen off → a turn starts and connects to the socket.
+- Say the **built-in** keyword with the screen off → a turn starts and connects to the socket.
+- Configure a **custom `.onnx`** (via file pick **and** via URL) in Settings → it copies into app
+  storage, validates, and becomes the active detector.
 
 ### Exit criteria (from §10)
 - `startTurn(WAKE_WORD)` appears in logcat on keyword, screen off.
+- A custom `.onnx` supplied by file-pick or URL is copied to app storage, loads, and detects; a
+  `.tflite`/invalid file is rejected with a clear error and does not become active.
 - Green mic indicator behaves correctly: present while listening, no double-capture.
 - `adb shell dumpsys activity services com.you.assistant` shows the microphone FGS running.
 - Mic cleanly returns to the wake-word detector after a realtime turn ends.
