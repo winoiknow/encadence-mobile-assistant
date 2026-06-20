@@ -1,5 +1,15 @@
 <resources>
     <string name="app_name">Voice Assistant</string>
-    <string name="phase0_status">Phase 0 skeleton — build &amp; install verified.</string>
     <string name="assist_listening">Listening…</string>
+
+    <string name="settings_title">Server configuration</string>
+    <string name="settings_subtitle">Point the assistant at your speech2speech server. Stored on this device only.</string>
+    <string name="label_host">Realtime endpoint</string>
+    <string name="hint_host">wss://your-host:8765/v1/realtime</string>
+    <string name="label_model">Model id</string>
+    <string name="hint_model">your-model-id</string>
+    <string name="label_token">Auth token</string>
+    <string name="hint_token">Bearer token (leave blank if none)</string>
+    <string name="action_save">Save</string>
+    <string name="saved">Saved</string>
 </resources>

@@ -129,6 +129,14 @@ in your code. No audio, no socket yet.
 model speaks back. This is the heart of the app; everything else hangs off it.
 
 ### Scope / tasks
+- **On-device server configuration (not baked into the APK).** The s2s endpoint, model id, and
+  auth token are **per-user runtime data**, entered on-device via a Settings UI and persisted in
+  app storage (`ServerConfig` over SharedPreferences) — so one APK works for any user/server.
+  `RealtimeClient` reads its host/model/token from `ServerConfig` at turn start. `BuildConfig.S2S_*`
+  (from `local.properties`) is a **developer-only default** that seeds the fields on first run; it
+  is never the shipping mechanism. A fuller Settings/onboarding surface still lands in Phase 6 —
+  this is the minimal editor needed to talk to a server. (Token-at-rest encryption is a Phase 5
+  hardening item.)
 - `RealtimeClient` over OkHttp `WebSocket` per §7: connect with auth header, `pingInterval`
   to keep the socket warm, `WebSocketListener` for open/message/failure.
 - On `onOpen`, send `session.update` per §7.1 (GA shape: `session.type = "realtime"`,
@@ -363,8 +371,11 @@ phase, not a vendor swap (openWakeWord was locked in Phase 0).
 - **Mic ownership:** a single arbiter mediates wake-word vs. realtime capture at all times (§6).
 - **Privacy posture:** the green mic indicator is by design and can't be hidden — surface it in
   onboarding so it isn't alarming (§2).
-- **Secrets:** the s2s auth token comes from build config / settings, never committed.
-  (openWakeWord needs no key, so there is no wake-word secret to manage.)
+- **Secrets / server config:** the s2s host/model/token are entered on-device and persisted in
+  app preferences (`ServerConfig`) — the runtime source of truth. `BuildConfig.S2S_*` from
+  `local.properties` is only a developer default that seeds the fields; nothing is committed and
+  no server config is hard-baked into a shipping APK. (openWakeWord needs no key, so there is no
+  wake-word secret to manage.)
 - **Permission timing:** normal perms in the manifest; runtime perms at first use; roles and
   special access via Settings/`RoleManager`, never as runtime prompts (§9).
 

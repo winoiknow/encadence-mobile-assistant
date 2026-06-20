@@ -55,6 +55,10 @@ Settings / `RoleManager`, never as runtime permission prompts.
 - **SDK levels:** `compileSdk = 35`, `minSdk = 33`, `targetSdk = 35` (per the source §3).
 - **Toolchain:** AGP **8.7.2**, Kotlin **2.0.21**, Gradle **8.9**, JDK **17**. Versions are
   centralized in `gradle/libs.versions.toml`.
-- **Secrets:** s2s host/model/token come from `local.properties` (git-ignored) with an env-var
-  fallback for CI, surfaced as `BuildConfig.S2S_*`. No wake-word secret exists (openWakeWord
-  needs no key). Template: `local.properties.example`.
+- **Server config — entered on-device, not baked into the APK.** The s2s host/model/token are
+  per-user runtime data: a Settings UI writes them to app preferences (`ServerConfig`), which is
+  the runtime source of truth read at turn start. `local.properties` → `BuildConfig.S2S_*` is a
+  **developer-only default** that seeds the fields on first run (git-ignored, env-var fallback for
+  CI); a shipping APK hard-codes no server config. No wake-word secret exists (openWakeWord needs
+  no key). Template: `local.properties.example`. (Token-at-rest encryption is a Phase 5 hardening
+  item.)

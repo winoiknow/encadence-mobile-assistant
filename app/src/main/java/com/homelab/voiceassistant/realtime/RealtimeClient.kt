@@ -33,6 +33,8 @@ class RealtimeClient(
 ) {
     interface Callbacks {
         fun onConnected()
+        /** Server accepted and configured the session (session.created/updated) — safe to capture. */
+        fun onSessionReady()
         fun onAudioDelta(pcm24: ByteArray)
         fun onSpeechStarted()
         fun onError(message: String)
@@ -123,7 +125,8 @@ class RealtimeClient(
         when {
             type == "session.created" || type == "session.updated" -> {
                 Log.i(TAG, "<= $type")
-                if (type == "session.updated") loggedFirstSession = true
+                loggedFirstSession = true // dialect pinned; stop per-event INFO logging
+                callbacks.onSessionReady()
             }
             type.endsWith("audio.delta") -> {
                 val b64 = runCatching {

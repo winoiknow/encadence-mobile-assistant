@@ -6,8 +6,8 @@ import android.content.pm.PackageManager
 import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.homelab.voiceassistant.BuildConfig
 import com.homelab.voiceassistant.audio.AudioCapture
+import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.audio.AudioPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,11 +28,6 @@ enum class TurnReason { ASSIST_GESTURE, WAKE_WORD }
 object ConversationController {
     private const val TAG = "ConversationController"
 
-    private const val INSTRUCTIONS =
-        "You are an on-device phone assistant. Keep replies brief and conversational. " +
-            "Confirm destructive actions verbally before performing them."
-    private const val VOICE = "" // blank = let the server use its default voice
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var client: RealtimeClient? = null
@@ -51,8 +46,9 @@ object ConversationController {
             Log.w(TAG, "RECORD_AUDIO not granted — cannot start turn (in-app request lands in Phase 6)")
             return
         }
-        if (BuildConfig.S2S_HOST.isBlank()) {
-            Log.w(TAG, "S2S_HOST not configured (set s2s.host in local.properties)")
+        val serverConfig = ServerConfig(context)
+        if (!serverConfig.isConfigured) {
+            Log.w(TAG, "server not configured — set the endpoint in Settings (MainActivity)")
             return
         }
 
@@ -64,7 +60,15 @@ object ConversationController {
 
         val callbacks = object : RealtimeClient.Callbacks {
             override fun onConnected() {
-                client?.sendSessionUpdate(INSTRUCTIONS, VOICE)
+                // This speech2speech server auto-configures the session on connect (it owns the
+                // agent instructions/voice) and rejects a client session.update as an unknown
+                // event. So we send nothing here and wait for session.created before capturing.
+            }
+
+            override fun onSessionReady() {
+                // Open the mic only once the server has accepted the session, so a rejected
+                // connection (e.g. session_limit_reached) never lights up the mic.
+                if (capture != null) return
                 val cap = AudioCapture(onPcm = { bytes ->
                     client?.sendAudioAppend(Base64.encodeToString(bytes, Base64.NO_WRAP))
                 })
@@ -77,7 +81,8 @@ object ConversationController {
             override fun onSpeechStarted() = pl.flush() // barge-in
 
             override fun onError(message: String) {
-                Log.e(TAG, "realtime error: $message")
+                Log.e(TAG, "realtime error — ending turn: $message")
+                endTurn()
             }
 
             override fun onClosed() {
@@ -86,9 +91,9 @@ object ConversationController {
         }
 
         client = RealtimeClient(
-            host = BuildConfig.S2S_HOST,
-            model = BuildConfig.S2S_MODEL,
-            token = BuildConfig.S2S_TOKEN,
+            host = serverConfig.host,
+            model = serverConfig.model,
+            token = serverConfig.token,
             callbacks = callbacks,
         ).also { it.connect() }
     }

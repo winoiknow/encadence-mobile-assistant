@@ -17,16 +17,22 @@ in the path.
 
 ## Status
 
-**Phase 1 — Assistant role skeleton: complete.** The VoiceInteractionService trio
-(`AssistantInteractionService` / `AssistantSessionService` + `AssistantSession` /
-`AssistantRecognitionService`) is in place, so the app is selectable as the **Digital assistant
-app**. Verified on a GrapheneOS Pixel 8 Pro: role set, `dumpsys voiceinteraction` sees the
-service, and the assist trigger (`am start ASSIST`) lands in `AssistantSession.onShow`, shows a
-"Listening…" overlay, and calls `ConversationController.startTurn(ASSIST_GESTURE)` (a stub until
-Phase 2). No realtime socket / wake word / tools yet.
+**Phase 2 — Realtime speech-to-speech socket: complete.** A full spoken round-trip works on a
+GrapheneOS Pixel 8 Pro: assist trigger → `RealtimeClient` opens a TLS WebSocket to the s2s
+server → `session.created` → mic streams (48→24 kHz) → the model's reply streams back as 24 kHz
+audio and plays. Server config is entered **on-device** (Settings UI → `ServerConfig`), not baked
+into the APK. The mic opens only after the server accepts the session, and any fatal error tears
+the turn down.
 
-Phase 0 (foundations: build + secret wiring + package layout) is also complete. Next:
-Phase 2 (realtime speech-to-speech socket).
+Phases 0 (foundations) and 1 (assistant role) are also complete. Next: Phase 3 (wake word —
+openWakeWord).
+
+**Observed s2s event dialect** (pinned during Phase 2; the client is tolerant but for reference):
+the server emits `session.created` (no `session.updated`), `input_audio_buffer.speech_started/stopped`,
+`conversation.item.input_audio_transcription.completed`, `response.created`,
+`response.output_audio.delta` (audio payload in `delta`), `response.output_audio.done`,
+`response.output_audio_transcript.done`, `response.done`. It **rejects** a client `session.update`
+(`unknown_or_invalid_event`) — the session is configured server-side.
 
 ## Build & run
 
