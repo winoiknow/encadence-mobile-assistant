@@ -22,6 +22,9 @@ captures/
 .DS_Store
 Thumbs.db
 
+# Local agent / tooling state
+.claude/
+
 # Verification screenshots
 phase*.png
 *.screenshot.png

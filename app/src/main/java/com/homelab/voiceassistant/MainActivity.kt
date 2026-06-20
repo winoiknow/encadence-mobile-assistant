@@ -3,9 +3,11 @@ package com.homelab.voiceassistant
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.provider.Settings
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import android.widget.Button
@@ -49,6 +51,7 @@ class MainActivity : AppCompatActivity() {
         val host = findViewById<EditText>(R.id.host)
         val model = findViewById<EditText>(R.id.model)
         val token = findViewById<EditText>(R.id.token)
+        val instructions = findViewById<EditText>(R.id.instructions)
         val wakeEnabled = findViewById<Switch>(R.id.wakeEnabled)
         val mode = findViewById<RadioGroup>(R.id.wakeMode)
         val url = findViewById<EditText>(R.id.wakeUrl)
@@ -58,6 +61,7 @@ class MainActivity : AppCompatActivity() {
         host.setText(server.host)
         model.setText(server.model)
         token.setText(server.token)
+        instructions.setText(server.instructions)
 
         wakeEnabled.isChecked = wake.enabled
         wakeEnabled.setOnCheckedChangeListener { _, checked ->
@@ -106,10 +110,27 @@ class MainActivity : AppCompatActivity() {
             toast("Token regenerated")
         }
 
+        // Turn indicator overlay permission
+        val overlayStatus = findViewById<TextView>(R.id.overlayStatus)
+        refreshOverlayStatus(overlayStatus)
+        findViewById<Button>(R.id.overlayGrant).setOnClickListener {
+            if (Settings.canDrawOverlays(this)) {
+                toast(getString(R.string.overlay_granted))
+            } else {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    ),
+                )
+            }
+        }
+
         findViewById<Button>(R.id.save).setOnClickListener {
             server.host = host.text.toString()
             server.model = model.text.toString()
             server.token = token.text.toString()
+            server.instructions = instructions.text.toString()
             wake.mode = if (mode.checkedRadioButtonId == R.id.rbCustom) {
                 WakeConfig.MODE_CUSTOM
             } else {
@@ -119,6 +140,19 @@ class MainActivity : AppCompatActivity() {
             if (wake.enabled) WakeWordService.reload(this) else WakeWordService.stop(this)
             toast(getString(R.string.saved))
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Reflect a grant the user may have just toggled in system Settings.
+        findViewById<TextView?>(R.id.overlayStatus)?.let { refreshOverlayStatus(it) }
+    }
+
+    private fun refreshOverlayStatus(status: TextView) {
+        status.text = getString(
+            if (Settings.canDrawOverlays(this)) R.string.overlay_granted
+            else R.string.overlay_not_granted,
+        )
     }
 
     /** Run an import on a background thread; on success switch to custom mode and reload. */

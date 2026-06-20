@@ -28,6 +28,16 @@ class ServerConfig(context: Context) {
         get() = prefs.getString(KEY_TOKEN, null) ?: BuildConfig.S2S_TOKEN
         set(v) = prefs.edit().putString(KEY_TOKEN, v.trim()).apply()
 
+    /**
+     * User's standing "need-to-know" instructions, injected as a system context message at the
+     * start of every turn (see [com.homelab.voiceassistant.realtime.ConversationController]).
+     * The agent's persona/instructions live server-side; this is per-user context layered on top
+     * (names, preferences, home details) entered on-device.
+     */
+    var instructions: String
+        get() = prefs.getString(KEY_INSTRUCTIONS, "") ?: ""
+        set(v) = prefs.edit().putString(KEY_INSTRUCTIONS, v.trim()).apply()
+
     /** True once a host is set (on-device or via the dev default) — enough to attempt a turn. */
     val isConfigured: Boolean get() = host.isNotBlank()
 
@@ -36,5 +46,6 @@ class ServerConfig(context: Context) {
         const val KEY_HOST = "s2s_host"
         const val KEY_MODEL = "s2s_model"
         const val KEY_TOKEN = "s2s_token"
+        const val KEY_INSTRUCTIONS = "s2s_instructions"
     }
 }

@@ -24,6 +24,10 @@
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- Phase 5 (UI): floating turn-status overlay (waveform) shown over any app during a turn.
+         "Display over other apps" — granted by the user in Settings (Phase 6 onboarding). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- Package visibility (Android 11+) for navigation intents -->
     <queries>
         <intent>
@@ -38,7 +42,8 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@android:drawable/sym_def_app_icon"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.VoiceAssistant">

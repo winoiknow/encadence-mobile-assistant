@@ -11,7 +11,9 @@ import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.audio.AudioCapture
 import com.homelab.voiceassistant.audio.AudioPlayer
 import com.homelab.voiceassistant.audio.Earcon
+import com.homelab.voiceassistant.audio.PcmUtil
 import com.homelab.voiceassistant.config.ServerConfig
+import com.homelab.voiceassistant.ui.TurnOverlay
 import com.homelab.voiceassistant.wake.MicArbiter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +51,8 @@ object ConversationController {
     @Volatile private var active = false
     @Volatile private var turnId = 0
     @Volatile private var followupGen = 0
+    /** True while the assistant is the one talking — routes audio levels to the right viz color. */
+    @Volatile private var speaking = false
     private var reason: TurnReason = TurnReason.ASSIST_GESTURE
 
     fun startTurn(context: Context, reason: TurnReason) {
@@ -71,10 +75,12 @@ object ConversationController {
         Log.i(TAG, "startTurn(reason=$reason)")
         Earcon.ensureLoaded(context) // preload so the chime is ready when the mic goes hot
         active = true
+        speaking = false
         this.reason = reason
         val myTurn = ++turnId
         MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
         routeToSpeaker(context)     // voice-comm path (for AEC) but output to the loudspeaker
+        TurnOverlay.show(context)   // floating waveform: visual cue of listen/speak state
 
         // Safety net: never let a turn hold the mic/session past the cap.
         scope.launch {
@@ -99,30 +105,44 @@ object ConversationController {
                 // Open the mic only once the server has accepted the session, so a rejected
                 // connection (e.g. session_limit_reached) never lights up the mic.
                 if (capture != null) return
+                // Layer the user's standing context on top of the server-side persona before
+                // any audio, so the model has it for the first reply.
+                client?.sendUserContext(serverConfig.instructions)
                 Earcon.playAcknowledge(context) // audible "listening now" cue as the mic goes hot
+                TurnOverlay.listening()
                 val cap = AudioCapture(onPcm = { bytes ->
                     client?.sendAudioAppend(Base64.encodeToString(bytes, Base64.NO_WRAP))
+                    if (!speaking) TurnOverlay.level(PcmUtil.rms(bytes)) // green: hearing the user
                 })
                 capture = cap
                 cap.start(scope)
             }
 
-            override fun onAudioDelta(pcm24: ByteArray) = pl.write(pcm24)
+            override fun onAudioDelta(pcm24: ByteArray) {
+                pl.write(pcm24)
+                TurnOverlay.level(PcmUtil.rms(pcm24)) // blue: assistant speaking
+            }
 
             override fun onSpeechStarted() {
                 pl.flush()        // barge-in
                 followupGen++     // user is speaking again — cancel any pending follow-up close
+                speaking = false
+                TurnOverlay.listening()
             }
 
             override fun onResponseStarted() {
                 // A new response is being generated (often a tool-driven follow-up); don't let a
                 // pending follow-up close fire mid-response.
                 followupGen++
+                speaking = true
+                TurnOverlay.speaking()
             }
 
             override fun onResponseDone() {
                 // Wake turns have no UI to dismiss: after the reply, wait a short follow-up window
                 // for the user to continue; close if they stay quiet. Assist turns end via onHide.
+                speaking = false
+                TurnOverlay.listening()
                 if (reason != TurnReason.WAKE_WORD) return
                 val gen = ++followupGen
                 scope.launch {
@@ -156,9 +176,11 @@ object ConversationController {
         if (!active) return
         Log.i(TAG, "endTurn")
         active = false
+        speaking = false
         capture?.stop(); capture = null
         client?.close(); client = null
         player?.stop(); player = null
+        TurnOverlay.hide()
         restoreAudioRoute()
         MicArbiter.endExclusive() // let the wake-word loop reacquire the mic
     }

@@ -34,6 +34,13 @@
             android:layout_height="wrap_content" android:hint="@string/hint_token"
             android:inputType="textPassword" android:autofillHints="" />
 
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/label_instructions" android:paddingTop="12dp" />
+        <EditText android:id="@+id/instructions" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:hint="@string/hint_instructions"
+            android:inputType="textMultiLine|textCapSentences" android:minLines="3"
+            android:gravity="top" android:autofillHints="" />
+
         <!-- Wake word -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/wake_section" android:textSize="22sp" android:textStyle="bold"
@@ -99,6 +106,19 @@
         <Button android:id="@+id/regenToken" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:layout_marginTop="8dp"
             android:text="@string/tools_regen" />
+
+        <!-- Turn indicator overlay -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/overlay_section" android:textSize="22sp" android:textStyle="bold"
+            android:paddingTop="28dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/overlay_subtitle" android:textSize="14sp"
+            android:paddingTop="2dp" android:paddingBottom="8dp" />
+        <TextView android:id="@+id/overlayStatus" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="13sp" />
+        <Button android:id="@+id/overlayGrant" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="@string/overlay_grant" />
 
         <Button android:id="@+id/save" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="24dp"

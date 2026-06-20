@@ -321,6 +321,22 @@ reboots, and battery optimization.
 - **Network resilience:** handle GrapheneOS per-app Network toggle being off gracefully (clear
   error, not a crash).
 
+**UX / visibility (added — addressed before Phase 6 onboarding):**
+- **App icon (DONE):** adaptive launcher icon shipped in the APK (`mipmap-anydpi-v26` + vector
+  `ic_launcher_background`/`ic_launcher_foreground`, with a `monochrome` layer for themed icons) —
+  a microphone-and-soundwaves mark. Replaces the placeholder `@android:drawable/sym_def_app_icon`.
+- **Turn visualization (DONE):** a floating bar-waveform overlay (`ui/TurnOverlay` +
+  `ui/WaveformView`, `TYPE_APPLICATION_OVERLAY`) shown over any app for the duration of a turn,
+  driven by `ConversationController`. **Green** while the assistant is hearing the user, **blue**
+  while it speaks; bar heights track live audio RMS (`PcmUtil.rms`). Needs the "Display over other
+  apps" grant (`SYSTEM_ALERT_WINDOW`) — exposed in Settings and folded into Phase 6 onboarding;
+  silently skipped (turn still works) if not granted.
+- **Standing instructions injection (DONE):** a multi-line "Standing instructions" field in
+  Settings (`ServerConfig.instructions`) holding the user's need-to-know context. Injected at the
+  start of every turn as a `conversation.item.create` **system** message
+  (`RealtimeClient.sendUserContext`) — *not* `session.update`, which the server owns and rejects.
+  Layers per-user context on top of the server-side persona; tolerant if the server ignores it.
+
 ### Deliverables
 - Demo: pull Wi-Fi mid-turn → reconnects; interrupt the assistant → it stops; reboot → wake
   word works again without opening the app.
@@ -407,6 +423,40 @@ phase, not a vendor swap (openWakeWord was locked in Phase 0).
 ### Exit criteria
 - Every row of the test matrix passes on a real GrapheneOS Pixel.
 - A second person can install and configure from the docs alone.
+
+### Android Auto — feasibility finding (investigated; NOT in the Phase 8 matrix)
+
+**Question:** can the wake/assist + realtime path run under Android Auto on a Google-free
+GrapheneOS phone? **Finding: deep Android Auto integration is blocked, and what *is* possible
+contradicts the project's Google-free constraint. Recommendation: do not target Android Auto;
+support the car via plain Bluetooth/USB "car mode" instead.** Rationale:
+
+1. **The Auto voice slot is reserved for Google Assistant.** Android Auto routes the
+   steering-wheel/voice button and "Hey Google" to Assistant; there is **no public API to register
+   a third-party voice assistant** as the Auto voice handler. The phone `RoleManager` ASSISTANT
+   grant we use is honored on the phone UI, **not** in the projected Auto surface.
+2. **No "assistant" app category exists for Auto.** Apps for Android Auto are limited to approved
+   categories (media, messaging, navigation/POI, IoT) built on the **Car App Library**
+   (`CarAppService` + templates). There is no template/category for a general voice assistant, and
+   distribution requires Google review — sideloading an Auto app needs Android Auto **developer
+   mode** (fine for testing, not for normal users).
+3. **Android Auto itself needs Google.** The Android Auto app depends on Google Play Services.
+   Running it on GrapheneOS means sandboxed Play Services + the Auto app — i.e. **reintroducing
+   the exact Google dependency the project exists to avoid**, with mixed reliability (esp.
+   wireless projection).
+4. **Mic/audio-focus contention.** While projected, Auto contends for the mic and audio focus; an
+   always-on wake FGS would fight Auto's own voice stack.
+
+**The path that fits the project (no Android Auto):** the realtime path is just network + audio
+and is independent of Auto. With the phone paired to the car over **Bluetooth (HFP/A2DP) or USB**,
+the existing wake-word FGS can trigger a turn and route playback to the car speakers / mic to the
+car mic — **bypassing Android Auto entirely**. This is a "car mode over Bluetooth" story, testable
+on-device with the actual vehicle, and keeps the Google-free posture intact. If pursued, add as a
+small follow-on: verify wake detection + turn audio routing while connected to car Bluetooth
+(audio-focus behavior, mic source selection, `setCommunicationDevice` to the BT SCO device).
+
+*Decision pending user sign-off (investigate-first outcome): treat Android Auto as out of scope;
+optionally schedule the Bluetooth car-mode verification as a follow-on item.*
 
 ---
 

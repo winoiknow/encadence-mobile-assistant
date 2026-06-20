@@ -25,6 +25,15 @@
     <string name="action_save">Save</string>
     <string name="saved">Saved</string>
 
+    <string name="label_instructions">Standing instructions</string>
+    <string name="hint_instructions">Need-to-know context for the assistant (your name, home, preferences). Sent at the start of every turn.</string>
+
+    <string name="overlay_section">Turn indicator overlay</string>
+    <string name="overlay_subtitle">A floating waveform shows when the assistant is listening (green) or speaking (blue), over any app. Needs “Display over other apps”.</string>
+    <string name="overlay_grant">Grant “Display over other apps”</string>
+    <string name="overlay_granted">Overlay permission granted</string>
+    <string name="overlay_not_granted">Overlay permission not granted</string>
+
     <string name="wake_section">Wake word</string>
     <string name="wake_enabled">Wake word detection</string>
     <string name="wake_subtitle">Choose the built-in keyword or supply a custom openWakeWord .onnx model. Stored on this device only.</string>

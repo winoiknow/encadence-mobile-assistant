@@ -4,6 +4,7 @@ import android.util.Base64
 import android.util.Log
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -91,6 +92,32 @@ class RealtimeClient(
     /** Append a base64 PCM16 (24 kHz) frame. With server_vad no manual commit is needed. */
     fun sendAudioAppend(base64Pcm: String) {
         ws?.send("""{"type":"input_audio_buffer.append","audio":"$base64Pcm"}""")
+    }
+
+    /**
+     * Inject the user's standing "need-to-know" context as a system message at the start of the
+     * turn, via conversation.item.create. We can't use session.update (the server owns and rejects
+     * it), but a conversation item layers per-user context on top of the server-side persona.
+     * Sent before any audio so the model has it for the first reply. Tolerant: if the server
+     * ignores or rejects the role/event, the turn still proceeds.
+     */
+    fun sendUserContext(text: String) {
+        if (text.isBlank()) return
+        val msg = buildJsonObject {
+            put("type", "conversation.item.create")
+            putJsonObject("item") {
+                put("type", "message")
+                put("role", "system")
+                putJsonArray("content") {
+                    add(buildJsonObject {
+                        put("type", "input_text")
+                        put("text", text)
+                    })
+                }
+            }
+        }
+        ws?.send(json.encodeToString(JsonObject.serializer(), msg))
+        Log.i(TAG, "sent conversation.item.create (user context, ${text.length} chars)")
     }
 
     fun close() {

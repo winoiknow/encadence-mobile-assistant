@@ -38,12 +38,25 @@ token, `lookup_contact`, `music_control`). The Hermes-side skill that calls thes
 remaining integration (user-owned; build against [DEVICE_TOOLS.md](DEVICE_TOOLS.md)). Next: Phase 5
 (hardening).
 
-**Phase 5 (in progress) — AEC / turn-taking: done.** The realtime turn is now a full-duplex VoIP
-path: capture on `VOICE_COMMUNICATION` with `AcousticEchoCanceler`/`NoiseSuppressor`/`AGC`, playback
-on the `VOICE_COMMUNICATION` usage (the AEC far-end reference). The assistant's own audio is
-cancelled before the server's VAD sees it (verified: `speech_started: 0` during playback), so
-turns auto-close ~6 s after the last response — staying open through tool-driven multi-response
-turns (120 s safety cap). Remaining Phase 5: reconnect/backoff, boot-restart, battery onboarding.
+**Phase 5 (in progress) — AEC / turn-taking + UX visibility: done.** The realtime turn is now a
+full-duplex VoIP path: capture on `VOICE_COMMUNICATION` with
+`AcousticEchoCanceler`/`NoiseSuppressor`/`AGC`, playback on the `VOICE_COMMUNICATION` usage (the AEC
+far-end reference). The assistant's own audio is cancelled before the server's VAD sees it
+(verified: `speech_started: 0` during playback), so turns auto-close ~6 s after the last response —
+staying open through tool-driven multi-response turns (120 s safety cap). An **acknowledge chime**
+fires as the mic goes hot and audio routes to the **loudspeaker** (not the earpiece).
+
+UX visibility added before onboarding: an **adaptive launcher icon** (mic + soundwaves) ships in
+the APK; a floating **turn-status overlay** (`TurnOverlay`/`WaveformView`,
+`TYPE_APPLICATION_OVERLAY`) shows a waveform over any app — **green** while hearing the user, **blue**
+while the assistant speaks (needs "Display over other apps", offered in Settings); and a **Standing
+instructions** field injects per-user need-to-know context at turn start via
+`conversation.item.create` (system message — not `session.update`, which the server rejects).
+
+Remaining Phase 5: reconnect/backoff, boot-restart, battery onboarding. **Android Auto** was
+investigated and ruled out of scope (Google-dependent, no third-party voice slot — see
+[DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) Phase 8); a Bluetooth "car mode" is the fitting
+alternative.
 
 **Observed s2s event dialect** (pinned during Phase 2; the client is tolerant but for reference):
 the server emits `session.created` (no `session.updated`), `input_audio_buffer.speech_started/stopped`,
