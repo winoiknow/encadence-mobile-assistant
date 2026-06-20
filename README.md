@@ -67,6 +67,15 @@ through *Settings → Default apps → Digital assistant app* (which sets both).
 slot — see [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) Phase 8); a Bluetooth "car mode" is the
 fitting alternative.
 
+**Phase 6 — onboarding & permissions: core flow done.** A **"Setup & permissions" checklist** at
+the top of the settings screen is both the first-run onboarding and the ongoing status surface:
+Digital assistant (role picker + `voice_interaction_service` binding check), Microphone,
+Notifications, Phone actions (contacts·calls·SMS, pre-granted for the webhook tools), Display over
+other apps, and Unrestricted battery. Each row shows ✓/required with a one-tap fix
+(`RequestMultiplePermissions`, `RoleManager`, or the relevant Settings intent) — **no more adb
+grants**. Verified on-device that the checklist mirrors real grant state. Remaining: a clean-device
+end-to-end walkthrough and optional "test connection" buttons.
+
 **Observed s2s event dialect** (pinned during Phase 2; the client is tolerant but for reference):
 the server emits `session.created` (no `session.updated`), `input_audio_buffer.speech_started/stopped`,
 `conversation.item.input_audio_transcription.completed`, `response.created`,

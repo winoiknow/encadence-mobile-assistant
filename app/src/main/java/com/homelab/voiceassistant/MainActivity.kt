@@ -1,10 +1,14 @@
 package com.homelab.voiceassistant
 
+import android.Manifest
+import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.OpenableColumns
@@ -21,6 +25,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
@@ -44,6 +49,16 @@ class MainActivity : AppCompatActivity() {
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importCustom { store.importFromUri(uri, displayName(uri)) }
     }
+
+    // Phase 6: runtime-permission and role requests for the setup checklist. Both just refresh
+    // the checklist on return — the OS dialog/screen does the actual granting.
+    private val requestPerms = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { refreshSetup() }
+
+    private val requestAssistantRole = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { refreshSetup() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,42 +126,7 @@ class MainActivity : AppCompatActivity() {
             toast("Token regenerated")
         }
 
-        // Turn indicator overlay permission
-        val overlayStatus = findViewById<TextView>(R.id.overlayStatus)
-        refreshOverlayStatus(overlayStatus)
-        findViewById<Button>(R.id.overlayGrant).setOnClickListener {
-            if (Settings.canDrawOverlays(this)) {
-                toast(getString(R.string.overlay_granted))
-            } else {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName"),
-                    ),
-                )
-            }
-        }
-
-        // Background reliability — exempt the always-on listener from battery optimization.
-        val batteryStatus = findViewById<TextView>(R.id.batteryStatus)
-        refreshBatteryStatus(batteryStatus)
-        findViewById<Button>(R.id.batteryGrant).setOnClickListener {
-            if (isIgnoringBatteryOptimizations()) {
-                toast(getString(R.string.battery_granted))
-            } else {
-                // Direct opt-out prompt (allowed for an always-on assistant); falls back to the
-                // battery-optimization settings list if no app handles the direct intent.
-                val direct = Intent(
-                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:$packageName"),
-                )
-                if (direct.resolveActivity(packageManager) != null) {
-                    startActivity(direct)
-                } else {
-                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                }
-            }
-        }
+        wireSetupChecklist()
 
         findViewById<Button>(R.id.save).setOnClickListener {
             server.host = host.text.toString()
@@ -166,28 +146,116 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Reflect grants the user may have just toggled in system Settings.
-        findViewById<TextView?>(R.id.overlayStatus)?.let { refreshOverlayStatus(it) }
-        findViewById<TextView?>(R.id.batteryStatus)?.let { refreshBatteryStatus(it) }
+        // Permissions/roles may have changed in a system screen we launched — re-reflect them.
+        refreshSetup()
     }
 
-    private fun refreshOverlayStatus(status: TextView) {
-        status.text = getString(
-            if (Settings.canDrawOverlays(this)) R.string.overlay_granted
-            else R.string.overlay_not_granted,
-        )
+    // ---- Setup & permissions checklist (Phase 6) ----
+
+    private fun wireSetupChecklist() {
+        findViewById<Button>(R.id.setupAssistantBtn).setOnClickListener {
+            // The system assistant picker sets BOTH the role and voice_interaction_service (the
+            // latter is what makes the wake listener auto-restart at boot — see DEVELOPMENT_PLAN).
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                requestAssistantRole.launch(rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+            } else {
+                startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+            }
+        }
+        findViewById<Button>(R.id.setupMicBtn).setOnClickListener {
+            requestOrInform(Manifest.permission.RECORD_AUDIO)
+        }
+        findViewById<Button>(R.id.setupNotifBtn).setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                requestOrInform(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        findViewById<Button>(R.id.setupToolsBtn).setOnClickListener {
+            val missing = TOOL_PERMS.filter { !granted(it) }
+            if (missing.isEmpty()) toast(getString(R.string.status_granted))
+            else requestPerms.launch(missing.toTypedArray())
+        }
+        findViewById<Button>(R.id.overlayGrant).setOnClickListener {
+            if (Settings.canDrawOverlays(this)) toast(getString(R.string.status_granted))
+            else startActivity(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+            )
+        }
+        findViewById<Button>(R.id.batteryGrant).setOnClickListener {
+            if (isIgnoringBatteryOptimizations()) {
+                toast(getString(R.string.status_granted))
+            } else {
+                val direct = Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName"),
+                )
+                if (direct.resolveActivity(packageManager) != null) startActivity(direct)
+                else startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+        }
+        refreshSetup()
     }
+
+    /** Request a single runtime permission via the system dialog (no-op if already granted). */
+    private fun requestOrInform(permission: String) {
+        if (granted(permission)) { toast(getString(R.string.status_granted)); return }
+        requestPerms.launch(arrayOf(permission))
+    }
+
+    private fun refreshSetup() {
+        // Digital assistant: green only when our VoiceInteractionService is actually bound
+        // (voice_interaction_service), since the role alone doesn't survive-restart the listener.
+        val assistantStatus = findViewById<TextView?>(R.id.setupAssistantStatus) ?: return
+        val assistantBtn = findViewById<Button>(R.id.setupAssistantBtn)
+        when (assistantState()) {
+            AssistantState.BOUND -> { assistantStatus.text = getString(R.string.assistant_ok); assistantBtn.isEnabled = false }
+            AssistantState.ROLE_ONLY -> { assistantStatus.text = getString(R.string.assistant_partial); assistantBtn.isEnabled = true }
+            AssistantState.NONE -> { assistantStatus.text = getString(R.string.assistant_missing); assistantBtn.isEnabled = true }
+        }
+
+        bindRow(R.id.setupMicStatus, R.id.setupMicBtn, granted(Manifest.permission.RECORD_AUDIO))
+        val notifOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            granted(Manifest.permission.POST_NOTIFICATIONS)
+        bindRow(R.id.setupNotifStatus, R.id.setupNotifBtn, notifOk)
+        bindRow(R.id.setupToolsStatus, R.id.setupToolsBtn, TOOL_PERMS.all { granted(it) })
+        bindRow(R.id.overlayStatus, R.id.overlayGrant, Settings.canDrawOverlays(this))
+        bindRow(R.id.batteryStatus, R.id.batteryGrant, isIgnoringBatteryOptimizations())
+    }
+
+    /** Set a checklist row's status text + button enablement from a granted flag. */
+    private fun bindRow(statusId: Int, buttonId: Int, ok: Boolean) {
+        findViewById<TextView>(statusId).text =
+            getString(if (ok) R.string.status_granted else R.string.status_missing)
+        findViewById<Button>(buttonId).isEnabled = !ok
+    }
+
+    private enum class AssistantState { BOUND, ROLE_ONLY, NONE }
+
+    /** BOUND = our VoiceInteractionService is the active one (auto-restarts at boot). */
+    private fun assistantState(): AssistantState {
+        val vis = runCatching {
+            Settings.Secure.getString(contentResolver, "voice_interaction_service")
+        }.getOrNull()
+        val ours = "$packageName/.voice.AssistantInteractionService"
+        if (vis != null && (vis == ours || vis.startsWith("$packageName/"))) return AssistantState.BOUND
+        val roleHeld = getSystemService(RoleManager::class.java)
+            ?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+        // If the secure setting is unreadable, treat a held role as bound (selecting via the
+        // picker sets both); only show "partial" when we positively read a different/empty value.
+        return when {
+            roleHeld && vis == null -> AssistantState.BOUND
+            roleHeld -> AssistantState.ROLE_ONLY
+            else -> AssistantState.NONE
+        }
+    }
+
+    private fun granted(permission: String) =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
     private fun isIgnoringBatteryOptimizations(): Boolean {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         return pm.isIgnoringBatteryOptimizations(packageName)
-    }
-
-    private fun refreshBatteryStatus(status: TextView) {
-        status.text = getString(
-            if (isIgnoringBatteryOptimizations()) R.string.battery_granted
-            else R.string.battery_not_granted,
-        )
     }
 
     /** Run an import on a background thread; on success switch to custom mode and reload. */
@@ -242,4 +310,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        // Pre-granted in onboarding because device-tool webhooks have no Activity to prompt from.
+        val TOOL_PERMS = arrayOf(
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.CALL_PHONE,
+            Manifest.permission.SEND_SMS,
+        )
+    }
 }

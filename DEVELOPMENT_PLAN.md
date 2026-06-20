@@ -373,9 +373,20 @@ reboots, and battery optimization.
 **Objective:** a first-run flow that gets a non-developer through every grant, role, and special
 access without `adb`.
 
+**Status: core flow DONE.** Implemented as a **"Setup & permissions" checklist** at the top of the
+settings screen (`MainActivity`) — it serves as both the first-run onboarding and the ongoing
+status surface. Each row shows granted (✓, button disabled) vs. missing (button enabled) and does a
+one-tap fix: Digital assistant (role picker, with the `voice_interaction_service` binding check
+below), Microphone, Notifications, Phone actions (contacts·calls·SMS, pre-granted because the
+webhook tools have no Activity to prompt from), Display over other apps, Unrestricted battery.
+Runtime perms via `RequestMultiplePermissions`; role via `RoleManager.createRequestRoleIntent`;
+overlay/battery via their Settings intents. Verified on-device: the checklist accurately reflects
+real grant state (e.g. correctly flags battery as the one outstanding item). Retires the adb grants.
+
 ### Scope / tasks
 - Guided onboarding requesting, in order: notifications, mic, then per-feature runtime perms
-  (calls, SMS, contacts, location) at first use.
+  (calls, SMS, contacts) — DONE via the checklist (each row requests on tap). Location is not
+  requested: `ToolRouter.navigate` uses `geo:`/`google.navigation:` intents only, no location perm.
 - **Role/special-access steps that aren't runtime prompts** (§9): deep-link the user to set the app
   as **Digital assistant app**, grant **Notification access** (if using rich music), grant
   **"Display over other apps"** (turn overlay), and set **battery: Unrestricted**. Use `RoleManager`
@@ -388,17 +399,25 @@ access without `adb`.
     points at us and re-route the user to the correct Settings screen if only the role is set.
   - The overlay (`SYSTEM_ALERT_WINDOW`) and battery (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) grants
     already have status+grant controls in Settings (Phase 5) — onboarding just sequences them.
-- `SettingsActivity` (already referenced since Phase 1): s2s host/model/token, voice id,
-  wake-word sensitivity, enable/disable rich music control, "test my voice" /
-  "test connection" buttons. (Sample rates are fixed per Phase 0 — not user-configurable.)
-- A status surface showing what's granted vs. missing, with one-tap fixes.
+- `SettingsActivity` (already referenced since Phase 1): s2s host/model/token — DONE; wake-word
+  sensitivity + model selection — DONE (Phase 3); standing instructions — DONE (Phase 5). Optional
+  niceties not yet built: "test connection"/"test my voice" buttons, enable/disable rich music
+  control. (Sample rates are fixed per Phase 0 — not user-configurable.)
+- A status surface showing what's granted vs. missing, with one-tap fixes — DONE (the checklist).
+- **Notification access** (`NotificationListenerService`) is only needed for the *rich* music path
+  (metadata / targeting a session); the shipped `music_control` uses `dispatchMediaKeyEvent` (no
+  special access), so it's deferred until/if rich media control is added.
 
 ### Deliverables
-- Fresh install → onboarding → fully functional assistant with no terminal commands.
+- Fresh install → onboarding → fully functional assistant with no terminal commands. **DONE** — the
+  checklist grants every permission/role from the UI; no `adb` needed.
 
 ### Exit criteria
-- A clean device reaches a working "&lt;wake-word&gt;, call X" purely through in-app UI.
-- Settings changes (host, voice, sensitivity) take effect without reinstall.
+- A clean device reaches a working "&lt;wake-word&gt;, call X" purely through in-app UI — checklist
+  + existing wake/server/tools sections cover every grant; **pending a clean-device walkthrough** to
+  confirm end to end.
+- Settings changes (host, voice, sensitivity) take effect without reinstall — met (saved to prefs,
+  detector reloads on save).
 
 ---
 

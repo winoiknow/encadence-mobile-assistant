@@ -9,6 +9,100 @@
         android:orientation="vertical"
         android:padding="24dp">
 
+        <!-- Setup & permissions (Phase 6 onboarding + ongoing status) -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/setup_section" android:textSize="22sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/setup_subtitle" android:textSize="14sp"
+            android:paddingTop="2dp" android:paddingBottom="8dp" />
+
+        <!-- Digital assistant role -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_assistant_title" android:textStyle="bold" />
+                <TextView android:id="@+id/setupAssistantStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/setupAssistantBtn" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_set" />
+        </LinearLayout>
+
+        <!-- Microphone -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_mic_title" android:textStyle="bold" />
+                <TextView android:id="@+id/setupMicStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/setupMicBtn" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <!-- Notifications -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_notif_title" android:textStyle="bold" />
+                <TextView android:id="@+id/setupNotifStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/setupNotifBtn" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <!-- Phone actions -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_tools_title" android:textStyle="bold" />
+                <TextView android:id="@+id/setupToolsStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/setupToolsBtn" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <!-- Display over other apps -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_overlay_title" android:textStyle="bold" />
+                <TextView android:id="@+id/overlayStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/overlayGrant" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <!-- Unrestricted battery -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_battery_title" android:textStyle="bold" />
+                <TextView android:id="@+id/batteryStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/batteryGrant" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <View android:layout_width="match_parent" android:layout_height="1dp"
+            android:background="?android:attr/listDivider" android:layout_marginTop="20dp" />
+
         <!-- Server -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/settings_title" android:textSize="22sp" android:textStyle="bold" />
@@ -106,32 +200,6 @@
         <Button android:id="@+id/regenToken" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:layout_marginTop="8dp"
             android:text="@string/tools_regen" />
-
-        <!-- Turn indicator overlay -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/overlay_section" android:textSize="22sp" android:textStyle="bold"
-            android:paddingTop="28dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/overlay_subtitle" android:textSize="14sp"
-            android:paddingTop="2dp" android:paddingBottom="8dp" />
-        <TextView android:id="@+id/overlayStatus" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:textSize="13sp" />
-        <Button android:id="@+id/overlayGrant" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="@string/overlay_grant" />
-
-        <!-- Background reliability (battery) -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/battery_section" android:textSize="22sp" android:textStyle="bold"
-            android:paddingTop="28dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/battery_subtitle" android:textSize="14sp"
-            android:paddingTop="2dp" android:paddingBottom="8dp" />
-        <TextView android:id="@+id/batteryStatus" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:textSize="13sp" />
-        <Button android:id="@+id/batteryGrant" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="@string/battery_grant" />
 
         <Button android:id="@+id/save" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="24dp"

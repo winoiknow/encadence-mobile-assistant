@@ -1,5 +1,23 @@
 <resources>
     <string name="app_name">Voice Assistant</string>
+
+    <string name="setup_section">Setup &amp; permissions</string>
+    <string name="setup_subtitle">Grant these once so the assistant works hands-free. Each turns green when done.</string>
+    <string name="setup_assistant_title">Digital assistant app</string>
+    <string name="setup_mic_title">Microphone</string>
+    <string name="setup_notif_title">Notifications</string>
+    <string name="setup_tools_title">Phone actions (contacts · calls · SMS)</string>
+    <string name="setup_overlay_title">Display over other apps</string>
+    <string name="setup_battery_title">Unrestricted battery</string>
+    <string name="status_granted">Granted ✓</string>
+    <string name="status_missing">Required — tap to grant</string>
+    <string name="assistant_ok">Digital assistant ✓</string>
+    <string name="assistant_partial">Role set but not bound — re-select to fix boot restart</string>
+    <string name="assistant_missing">Required — set as Digital assistant (enables wake word + boot restart)</string>
+    <string name="btn_grant">Grant</string>
+    <string name="btn_set">Set</string>
+    <string name="btn_fix">Fix</string>
+    <string name="btn_done">Done</string>
     <string name="assist_listening">Listening…</string>
     <string name="wake_notif_title">Voice Assistant</string>
     <string name="wake_notif_text">Listening for the wake word</string>
