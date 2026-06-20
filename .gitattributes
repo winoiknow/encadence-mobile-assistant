@@ -1,0 +1,14 @@
+# Normalize text line endings; keep platform-correct endings for scripts.
+* text=auto eol=lf
+*.bat text eol=crlf
+gradlew text eol=lf
+
+# Binary assets — never normalize.
+*.jar binary
+*.onnx binary
+*.tflite binary
+*.ppn binary
+*.png binary
+*.jpg binary
+*.keystore binary
+*.jks binary

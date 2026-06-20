@@ -1,0 +1,70 @@
+import java.io.FileInputStream
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+// Secrets are read from local.properties (git-ignored) with an env-var fallback for CI.
+// Keys: s2s.host / s2s.model / s2s.token  ->  env S2S_HOST / S2S_MODEL / S2S_TOKEN.
+// Never commit real values (see DECISIONS.md and local.properties.example).
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) FileInputStream(f).use { load(it) }
+}
+fun secret(key: String, default: String = ""): String =
+    localProps.getProperty(key)
+        ?: System.getenv(key.replace('.', '_').uppercase())
+        ?: default
+
+android {
+    namespace = "com.homelab.voiceassistant"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.homelab.voiceassistant"
+        minSdk = 33          // Pixels on current GrapheneOS are 33+; 34/35 fine
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0-phase0"
+
+        // speech2speech endpoint, injected at build time — see DECISIONS.md.
+        buildConfigField("String", "S2S_HOST", "\"${secret("s2s.host")}\"")
+        buildConfigField("String", "S2S_MODEL", "\"${secret("s2s.model")}\"")
+        buildConfigField("String", "S2S_TOKEN", "\"${secret("s2s.token")}\"")
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+
+    // Wired now so the dependency graph resolves; first used in later phases.
+    implementation(libs.okhttp)                       // Phase 2 — Realtime socket
+    implementation(libs.kotlinx.serialization.json)   // Phase 2 — event protocol
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.onnxruntime.android)          // Phase 3 — openWakeWord
+}

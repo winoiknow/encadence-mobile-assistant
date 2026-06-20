@@ -1,0 +1,12 @@
+# Copy this file to `local.properties` and fill in. `local.properties` is git-ignored
+# and must never be committed — it holds the SDK path and the s2s secrets.
+
+# Android SDK location. Android Studio writes this automatically on first sync; set it
+# manually only for a headless/CLI build. Note the escaped backslashes on Windows.
+sdk.dir=C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk
+
+# speech2speech endpoint — injected into BuildConfig (S2S_HOST / S2S_MODEL / S2S_TOKEN).
+# Substitute your host + model string (see graphene-assistant-plan.md targeting note).
+s2s.host=wss://your-host:8765/v1/realtime
+s2s.model=your-model-id
+s2s.token=your-bearer-token

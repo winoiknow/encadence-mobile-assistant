@@ -1,0 +1,377 @@
+# GrapheneOS Voice Assistant — Phased Development Plan
+
+A delivery plan for the GrapheneOS, Google-free, on-device-triggered voice assistant
+described in [graphene-assistant-plan.md](graphene-assistant-plan.md). That document is the
+technical reference (architecture, manifest, code shapes). This document is the **execution
+plan**: ordered phases, each with a concrete objective, scope, deliverables, and a measurable
+exit criterion you can demo before moving on.
+
+- **Target:** GrapheneOS on Pixel, `minSdk = 33`, `targetSdk = 35`, Kotlin.
+- **Backend:** your OpenAI-Realtime-GA-compatible s2s server (`winoiknow/speech2speech`) at
+  `wss://YOUR-HOST/v1/realtime`. You own both ends of the wire protocol.
+- **Guiding constraint:** no Google services anywhere in the path — no Play Services, no FCM,
+  no Google `SpeechRecognizer`, no SafetyNet/Play Integrity.
+
+---
+
+## How to read this plan
+
+Each phase is independently demoable and de-risks the next one. Phases 0–5 are the critical
+path to a working assistant; 6–8 are productization and optional depth. The ordering mirrors
+the source document's §11 build order but front-loads the decisions and environment work that
+otherwise stall you mid-phase.
+
+| Phase | Title | Outcome you can demo |
+|---|---|---|
+| 0 | Foundations & decisions | Project builds, device flashed, key choices locked |
+| 1 | Assistant role skeleton | Assist gesture lands in your `onShow` |
+| 2 | Realtime speech-to-speech | Spoken round-trip with the server, no tools |
+| 3 | Wake word (openWakeWord) | wake word with screen off starts a turn, fully offline |
+| 4 | Phone tools | "Call Mom", "text X", "navigate to Y" work end-to-end |
+| 5 | Hardening & reliability | Survives reboot, drops, barge-in, doze |
+| 6 | Onboarding & settings | First-run flow grants every permission/role cleanly |
+| 7 | Wake-word tuning (optional) | Tuned accuracy/latency, documented numbers |
+| 8 | Test, package, release | Signed build, test matrix green, install docs |
+
+---
+
+## Phase 0 — Foundations & decisions (do this before writing feature code)
+
+**Objective:** remove every "we'll decide later" that would force a rewrite, and get a buildable
+skeleton onto a real GrapheneOS device.
+
+The source document flags three decisions as "loose ends worth deciding early." Treat them as
+Phase 0 gates because each one changes code you'd otherwise write twice.
+
+### Decisions to lock
+1. **Wake-word vendor — LOCKED: openWakeWord.** Fully FOSS, no AccessKey, no license callout,
+   no network at rest — consistent with the self-hosted/Google-free posture. Runs ONNX/TFLite
+   models via `onnxruntime-android` with our own melspectrogram preprocessing (§6 openWakeWord
+   variant). We accept the extra ML legwork (preprocessing + bundled model files) and drop
+   Porcupine entirely. Still build the detector behind a `WakeWordDetector` interface so the
+   keyword model and thresholds can change without touching the mic arbiter.
+2. **Audio sample rate — LOCKED: capture 48 kHz, resample to 24 kHz on send.** Pixel mics
+   capture at **48 kHz** per the Android standard; speech2speech expects **24 kHz PCM16** as the
+   OpenAI Realtime standard. The app therefore owns a **48→24 kHz downsample** on the capture
+   path before `input_audio_buffer.append`, and plays back the server's **24 kHz** output
+   directly (no resample on the playback path — the `AudioTrack` runs at 24 kHz). Build the
+   resampler as a small, testable DSP component (integer 2:1 decimation with an anti-alias
+   low-pass is the simplest correct approach for 48→24). Note the separate rate need in
+   decision 1's wake path: openWakeWord operates on **16 kHz**, so the wake detector consumes a
+   48→16 kHz downsample of the same capture stream — two independent resample targets off one
+   48 kHz `AudioRecord` source.
+3. **Call/SMS depth — LOCKED: intents now, roles deferred to Phase 4 (stretch).** Ship with
+   intents (`ACTION_CALL`, `SmsManager`) — they cover "call/text X" without taking on the
+   default dialer/SMS roles. Taking the `android.app.role.DIALER` / `android.app.role.SMS` roles
+   (needed only for call screening, in-call UI, or MMS) is explicitly **deferred to a Phase 4
+   stretch item**, evaluated only if a concrete need surfaces. Phases 0–3 assume the intent path.
+
+### Scope / tasks
+- Create the Android Studio project, Kotlin, module `build.gradle.kts` per §3 (OkHttp,
+  kotlinx-serialization, coroutines, `onnxruntime-android` for openWakeWord — **not** the
+  Porcupine SDK).
+- Establish package id (e.g. `com.you.assistant`), app module layout matching the source's component
+  names (`.voice`, `.wake`, `.media`, `ToolRouter`, `RealtimeClient`).
+- Wire `BuildConfig` fields for s2s host, model id, and auth token — injected from
+  `local.properties`/gradle, never committed. (No Porcupine AccessKey: openWakeWord needs none.)
+- Prepare the device: flash/confirm GrapheneOS, confirm the **Network** per-app toggle behavior,
+  install **Organic Maps** or **OsmAnd** from F-Droid (for `geo:` / `google.navigation:` later).
+- Verify toolchain end to end: `adb install -r app-debug.apk` runs an empty launcher Activity.
+- Set up source control, `.gitignore` for secrets/keys, and a short `README` pointing at this
+  plan and the reference doc.
+
+### Deliverables
+- Buildable, installable empty app on the GrapheneOS device.
+- A short `DECISIONS.md` (or section in README) recording the three locked choices + rationale.
+
+### Exit criteria
+- `adb install -r` succeeds and the app launches on-device.
+- The three Phase-0 decisions are written down and the s2s server is reachable from the device's
+  network (a manual `wscat`/curl probe from any host on the same network is enough).
+
+---
+
+## Phase 1 — Assistant role skeleton
+
+**Objective:** become a selectable "Digital assistant app" and prove the OS assist trigger lands
+in your code. No audio, no socket yet.
+
+### Scope / tasks
+- Implement the trio from §4.2 / §5:
+  - `AssistantInteractionService : VoiceInteractionService` (manifest-guarded by
+    `BIND_VOICE_INTERACTION`, with `android.voice_interaction` meta-data).
+  - `AssistantSessionService : VoiceInteractionSessionService` returning `AssistantSession`.
+  - `AssistantRecognitionService : RecognitionService` (minimal — required for selectability).
+- Add `res/xml/interaction_service.xml` and `res/xml/recognition_service.xml`
+  (`supportsAssist=true`, `supportsLaunchVoiceAssistFromKeyguard=true`).
+- In `AssistantSession.onShow`, render a thin overlay and log the trigger reason
+  (`ASSIST_GESTURE`). Stub `ConversationController.startTurn(reason)`.
+- Add a `SettingsActivity` (can be empty) since the XML references it.
+- Declare manifest permissions from §4.1 (only those needed now; runtime ones are requested
+  later at first use).
+
+### Deliverables
+- App appears under **Settings → Apps → Default apps → Digital assistant app** and can be
+  selected.
+- `onShow` overlay visible on trigger.
+
+### Exit criteria (from §10)
+- `adb shell cmd role get-role-holders android.app.role.ASSISTANT` shows the app after selection.
+- `adb shell dumpsys voiceinteraction | grep -i assistant` finds the service.
+- `adb shell am start -a android.intent.action.ASSIST` **and** `adb shell input keyevent 219`
+  both land in `onShow` (confirmed in logcat), including over the lockscreen.
+
+---
+
+## Phase 2 — Realtime speech-to-speech socket
+
+**Objective:** a clean spoken round-trip to the s2s server with **no tools** — you speak, the
+model speaks back. This is the heart of the app; everything else hangs off it.
+
+### Scope / tasks
+- `RealtimeClient` over OkHttp `WebSocket` per §7: connect with auth header, `pingInterval`
+  to keep the socket warm, `WebSocketListener` for open/message/failure.
+- On `onOpen`, send `session.update` per §7.1 (GA shape: `session.type = "realtime"`,
+  `session.audio.input/output`, instructions, `tool_choice` but empty `tools`).
+- **Pin the wire dialect:** log the first session's events in `onMessage` and align client event
+  names to what the server actually emits (`session.created`/`updated`, output-audio delta event
+  name, speech-started event). The source warns GA renamed several streaming events.
+- Audio capture (§7.2): `AudioRecord` (`VOICE_RECOGNITION` source) at **48 kHz** PCM16 mono,
+  **downsample 48→24 kHz** (the resampler from Phase 0), base64-encode the 24 kHz frames →
+  `input_audio_buffer.append`. Use `server_vad` so you don't manually commit.
+- Audio playback (§7.3): `AudioTrack` (`USAGE_ASSISTANT`, `CONTENT_TYPE_SPEECH`, MODE_STREAM) at
+  **24 kHz** — decode the server's 24 kHz output-audio deltas and write them straight to the
+  track (no playback-path resample).
+- Request `RECORD_AUDIO` at first listen.
+- Wire `ConversationController.startTurn` (stubbed in Phase 1) to open the socket, stream mic,
+  and play responses; end the turn cleanly.
+
+### Deliverables
+- Trigger assist (Phase 1 path) → speak → hear the model respond, full duplex over the socket.
+
+### Exit criteria
+- `session.created`/`session.updated` logged on open.
+- A spoken question gets a spoken answer with acceptable latency; the 48→24 kHz capture
+  downsample and 24 kHz playback are clean — no aliasing, pitch shift, or glitches.
+- Socket and audio teardown leave no orphaned mic capture (green dot clears).
+
+---
+
+## Phase 3 — Wake word foreground service
+
+**Objective:** hands-free, screen-off activation via the wake word, with clean microphone ownership
+handoff between the detector and the realtime turn.
+
+### Scope / tasks
+- `WakeWordService : Service` with `foregroundServiceType="microphone"` (§4.3), started from a
+  **permitted starter** — `VoiceInteractionService.onReady()` or an Activity the user opened
+  (§2: you can't freely start a mic FGS from the background on Android 14+).
+- openWakeWord integration per §6 (openWakeWord variant): run the **48 kHz** `AudioRecord` loop,
+  **downsample 48→16 kHz** (openWakeWord operates on 16 kHz), feed those frames through the ONNX
+  model via `onnxruntime-android`, threshold the detection score, and call
+  `ConversationController.startTurn(reason = WAKE_WORD)` on detection. Own the melspectrogram
+  preprocessing and ship the model + the custom keyword model in `assets/`.
+- Expose the detector behind a `WakeWordDetector` interface so the keyword model, score
+  threshold, and preprocessing can be tuned without touching the mic arbiter.
+- **Mic ownership rule (§6):** never run wake-word capture and realtime capture on the same
+  `AudioRecord` simultaneously. On detection, stop the detector's capture loop, hand the mic to
+  `RealtimeClient`, and resume detection after the turn ends. Implement this as a single arbiter
+  so the two paths can't both hold the mic.
+- Persistent notification for the FGS; `POST_NOTIFICATIONS` requested.
+- `BootReceiver` (§4.3) registered (full boot-restart behavior is finished in Phase 5).
+
+### Deliverables
+- Say the keyword with the screen off → a turn starts and connects to the socket.
+
+### Exit criteria (from §10)
+- `startTurn(WAKE_WORD)` appears in logcat on keyword, screen off.
+- Green mic indicator behaves correctly: present while listening, no double-capture.
+- `adb shell dumpsys activity services com.you.assistant` shows the microphone FGS running.
+- Mic cleanly returns to the wake-word detector after a realtime turn ends.
+- **No outbound network traffic from the wake detector at idle** (openWakeWord runs fully
+  offline) — verify with a network monitor while the device sits idle listening.
+
+---
+
+## Phase 4 — Phone functions as model tools
+
+**Objective:** function-calling drives real Android actions. Build the `ToolRouter` framework
+once, then add tools **one at a time** in the order the source recommends.
+
+### Scope / tasks
+
+**Framework first:**
+- Declare tools in `session.update` (§8). Handle `response.function_call_arguments.done`:
+  parse `name` + JSON `arguments`, dispatch to `ToolRouter`, reply with
+  `conversation.item.create` (`function_call_output`, `call_id`, `output`), then
+  `response.create` so the model speaks the result (§8 reply pattern).
+- Add a hidden debug entry point (debug Activity or `adb shell am broadcast`) that calls
+  `ToolRouter.handle("<tool>", {...})` directly, so each tool can be validated without
+  round-tripping the model (§10).
+- Each tool requests its runtime permission at first use.
+
+**Tools in build order (§11):**
+1. **`lookup_contact`** (`READ_CONTACTS`) — resolve name → numbers via
+   `ContactsContract.CommonDataKinds.Phone`; return candidates so the model can disambiguate
+   verbally (§8.3).
+2. **`place_call`** (`CALL_PHONE`) — `ACTION_CALL` to `tel:`. Optionally answer/reject with
+   `TelecomManager` (`ANSWER_PHONE_CALLS`) (§8.1).
+3. **`send_sms`** (`SEND_SMS`) — `SmsManager.sendTextMessage`; reading threads via
+   `Telephony.Sms` (`READ_SMS`) if needed (§8.2).
+4. **`music_control`** — Tier 1: `AudioManager.dispatchMediaKeyEvent` (no special access).
+   Add the `NotificationListenerService` + `MediaSessionManager` rich path (§8.5) only when you
+   want metadata / to target a specific session.
+5. **`navigate`** — `geo:` and `google.navigation:` intents to Organic Maps/OsmAnd (§8.4);
+   `ACCESS_FINE_LOCATION` for "navigate from here"/"where am I" via OS `LocationManager`
+   (no fused/Google location).
+- Enforce the system instruction's safety rule: **confirm destructive actions verbally before
+  calling the tool** (placing calls, sending SMS).
+
+**Stretch (deferred from Phase 0 decision 3 — build only if a concrete need surfaces):**
+- Take the **default dialer** role (`android.app.role.DIALER`) for call screening / in-call UI,
+  and/or the **default SMS** role (`android.app.role.SMS`) for MMS or canonical-messenger
+  behavior (§8.1, §8.2). These are role grants via Settings/`RoleManager`, not runtime prompts.
+  The intent path above is the baseline; only escalate to roles when screening, in-call UI, or
+  MMS is actually required.
+
+### Deliverables
+- Each tool demoable in isolation via the debug entry point.
+- End-to-end: "&lt;wake-word&gt;, call &lt;contact&gt;" → wake → socket turn → `lookup_contact` →
+  `place_call` → `ACTION_CALL`.
+
+### Exit criteria
+- All five tools succeed via the debug entry point and via spoken end-to-end flow.
+- Destructive actions (call/SMS) require a verbal confirmation turn before executing.
+- `navigate` opens the F-Droid maps app with the correct destination; graceful fallback from
+  `google.navigation:` to `geo:` when no handler resolves.
+
+---
+
+## Phase 5 — Hardening & reliability
+
+**Objective:** the assistant survives real-world conditions — dropped sockets, interruptions,
+reboots, and battery optimization.
+
+### Scope / tasks (from §11 step 5)
+- **Reconnect/backoff:** `onFailure` → exponential backoff reconnect in `RealtimeClient`;
+  resume cleanly mid-conversation where possible.
+- **Barge-in:** on `input_audio_buffer.speech_started` (or the server's equivalent), flush the
+  `AudioTrack` so the user can interrupt the assistant mid-utterance (§7.3).
+- **Boot restart:** `BootReceiver` (`RECEIVE_BOOT_COMPLETED`) restarts the wake-word listener
+  after reboot.
+- **Battery survival:** onboarding asks for **battery: Unrestricted** and optionally
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` so the OS doesn't kill the listener (§2).
+- **Mic arbiter robustness:** guarantee the mic is released on every error path so the detector
+  always recovers.
+- **Network resilience:** handle GrapheneOS per-app Network toggle being off gracefully (clear
+  error, not a crash).
+
+### Deliverables
+- Demo: pull Wi-Fi mid-turn → reconnects; interrupt the assistant → it stops; reboot → wake
+  word works again without opening the app.
+
+### Exit criteria
+- Socket drop recovers automatically with bounded backoff.
+- Barge-in flushes playback within one audio buffer.
+- After reboot, keyword detection works with no manual app launch (given battery-unrestricted).
+- 12+ hour idle soak: listener still alive, no runaway battery.
+
+---
+
+## Phase 6 — Onboarding, permissions & settings
+
+**Objective:** a first-run flow that gets a non-developer through every grant, role, and special
+access without `adb`.
+
+### Scope / tasks
+- Guided onboarding requesting, in order: notifications, mic, then per-feature runtime perms
+  (calls, SMS, contacts, location) at first use.
+- **Role/special-access steps that aren't runtime prompts** (§9): deep-link the user to set the app
+  as **Digital assistant app**, grant **Notification access** (if using rich music), and set
+  **battery: Unrestricted**. Use `RoleManager` where available; otherwise open the right Settings
+  screen with instructions.
+- `SettingsActivity` (already referenced since Phase 1): s2s host/model/token, voice id,
+  wake-word sensitivity, enable/disable rich music control, "test my voice" /
+  "test connection" buttons. (Sample rates are fixed per Phase 0 — not user-configurable.)
+- A status surface showing what's granted vs. missing, with one-tap fixes.
+
+### Deliverables
+- Fresh install → onboarding → fully functional assistant with no terminal commands.
+
+### Exit criteria
+- A clean device reaches a working "&lt;wake-word&gt;, call X" purely through in-app UI.
+- Settings changes (host, voice, sensitivity) take effect without reinstall.
+
+---
+
+## Phase 7 — Wake-word accuracy & latency tuning (optional, recommended)
+
+**Objective:** the openWakeWord detector (built in Phase 3) is good enough for daily use —
+acceptable false-accept / false-reject rates and low wake→turn latency. This is now a tuning
+phase, not a vendor swap (openWakeWord was locked in Phase 0).
+
+### Scope / tasks
+- Train or refine the custom keyword model; evaluate against built-in baselines.
+- Sweep the detection score threshold; measure false-accept (random speech / TV / silence) vs.
+  false-reject (the real wake word at varying distance, noise, and volume).
+- Tune the melspectrogram preprocessing and frame/window sizing for the Pixel mic.
+- Measure and reduce wake→turn latency (consider a pre-roll ring buffer so the first words of
+  the user's utterance after the keyword aren't clipped).
+- Expose threshold and model selection in Settings (ties into Phase 6).
+
+### Deliverables
+- A tuned keyword model + threshold with documented accuracy/latency numbers.
+
+### Exit criteria
+- False-accept/false-reject within an acceptable, documented margin in realistic conditions.
+- Wake→turn latency is low enough to feel responsive; no clipped opening words.
+- Already-confirmed in Phase 3: no outbound network traffic at idle.
+
+---
+
+## Phase 8 — Test, package & release
+
+**Objective:** a repeatable test matrix and a clean, documented install.
+
+### Scope / tasks
+- **Test matrix** consolidating §10:
+  - Wake word (screen off, indicator), socket (session events on open), each tool in isolation
+    (debug entry point), full end-to-end voice flow.
+  - Explicitly confirm the non-dependencies: no `SpeechRecognizer`, no Play Services, no
+    SafetyNet/Play Integrity, no FCM in the path.
+- Unit tests for `ToolRouter` dispatch, contact resolution, intent construction; instrumented
+  tests for the audio pipeline where feasible.
+- Build a signed release APK (plain `adb install` / Android Studio Run — no Play, no signing
+  gymnastics, §2).
+- Installation + setup docs for a new GrapheneOS device (F-Droid maps apps, assistant role,
+  battery settings, s2s host config).
+
+### Deliverables
+- Green test matrix, signed APK, install guide.
+
+### Exit criteria
+- Every row of the test matrix passes on a real GrapheneOS Pixel.
+- A second person can install and configure from the docs alone.
+
+---
+
+## Cross-cutting concerns (apply across all phases)
+
+- **Wire-protocol tolerance:** you own both ends — keep the client tolerant and pin event names
+  to what your server actually emits; log the first session whenever the protocol might have
+  shifted (§ targeting note, §7.1).
+- **Mic ownership:** a single arbiter mediates wake-word vs. realtime capture at all times (§6).
+- **Privacy posture:** the green mic indicator is by design and can't be hidden — surface it in
+  onboarding so it isn't alarming (§2).
+- **Secrets:** the s2s auth token comes from build config / settings, never committed.
+  (openWakeWord needs no key, so there is no wake-word secret to manage.)
+- **Permission timing:** normal perms in the manifest; runtime perms at first use; roles and
+  special access via Settings/`RoleManager`, never as runtime prompts (§9).
+
+## Critical-path summary
+
+Phase 0 → 1 → 2 → 3 → 4 → 5 gives a working, resilient assistant that is already network-free at
+rest (openWakeWord runs offline from Phase 3). Phase 6 makes it usable by a non-developer;
+Phase 7 tunes wake-word accuracy/latency; Phase 8 makes it shippable. Phases 2–4 carry the most
+technical risk (wire-protocol alignment and mic ownership in 2–3; per-tool Android permission
+behavior in 4) — budget accordingly.

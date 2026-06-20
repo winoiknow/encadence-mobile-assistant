@@ -1,0 +1,27 @@
+# Secrets / local config — NEVER commit
+local.properties
+*.keystore
+*.jks
+keystore.properties
+
+# Gradle / build
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Verification screenshots
+phase0-launch.png
+*.screenshot.png
