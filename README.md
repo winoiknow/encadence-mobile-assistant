@@ -17,11 +17,16 @@ in the path.
 
 ## Status
 
-**Phase 0 — Foundations: complete.** Buildable project skeleton with the package layout,
-dependency graph, and secret wiring in place for later phases. Verified end-to-end: debug APK
-builds (AGP 8.7.2 / Gradle 8.9 / JDK 17), and `adb install -r` + launch confirmed on a
-GrapheneOS Pixel 8 Pro. No voice/socket/wake/tool code yet — those land in Phases 1–4. Next:
-Phase 1 (assistant role skeleton).
+**Phase 1 — Assistant role skeleton: complete.** The VoiceInteractionService trio
+(`AssistantInteractionService` / `AssistantSessionService` + `AssistantSession` /
+`AssistantRecognitionService`) is in place, so the app is selectable as the **Digital assistant
+app**. Verified on a GrapheneOS Pixel 8 Pro: role set, `dumpsys voiceinteraction` sees the
+service, and the assist trigger (`am start ASSIST`) lands in `AssistantSession.onShow`, shows a
+"Listening…" overlay, and calls `ConversationController.startTurn(ASSIST_GESTURE)` (a stub until
+Phase 2). No realtime socket / wake word / tools yet.
+
+Phase 0 (foundations: build + secret wiring + package layout) is also complete. Next:
+Phase 2 (realtime speech-to-speech socket).
 
 ## Build & run
 

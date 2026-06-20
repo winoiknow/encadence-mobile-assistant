@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Voice Assistant</string>
     <string name="phase0_status">Phase 0 skeleton — build &amp; install verified.</string>
+    <string name="assist_listening">Listening…</string>
 </resources>

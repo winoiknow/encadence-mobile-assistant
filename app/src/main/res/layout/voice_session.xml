@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thin assist overlay shown on the assist trigger. Phase 2 replaces the static
+     label with live conversation state (listening / speaking / tool running). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom"
+    android:background="#CC101010"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:text="@string/assist_listening"
+        android:textColor="#FFFFFF"
+        android:textSize="18sp" />
+</FrameLayout>

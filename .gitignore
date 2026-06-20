@@ -23,5 +23,5 @@ captures/
 Thumbs.db
 
 # Verification screenshots
-phase0-launch.png
+phase*.png
 *.screenshot.png
