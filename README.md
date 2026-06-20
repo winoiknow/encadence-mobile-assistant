@@ -14,6 +14,7 @@ in the path.
 | [graphene-assistant-plan.md](graphene-assistant-plan.md) | Technical reference — architecture, manifest, code shapes |
 | [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | Phased delivery plan (Phases 0–8) with exit criteria |
 | [DECISIONS.md](DECISIONS.md) | Locked decisions (wake engine, audio rate, call/SMS depth, identity) |
+| [DEVICE_TOOLS.md](DEVICE_TOOLS.md) | Webhook contract for the Hermes skill (device-tool endpoints + auth) |
 
 ## Status
 
@@ -26,7 +27,16 @@ wake and realtime capture so they never collide. The wake model is the bundled b
 copied into app storage), selectable in Settings with a detection-threshold slider.
 
 Phases 0 (foundations), 1 (assistant role), and 2 (realtime s2s socket; on-device server config)
-are also complete. Next: Phase 4 (phone function tools).
+are also complete.
+
+**Phase 4 — Device tools (webhooks): device side complete.** Because the realtime harness can't
+forward function calls to the client, device actions arrive as **token-secured webhooks** from the
+Hermes agent to an on-device HTTP server (`WebhookService`/NanoHTTPD on port 8767). `ToolRouter`
+implements `lookup_contact`, `place_call`, `send_sms`, `music_control`, `navigate` per
+[DEVICE_TOOLS.md](DEVICE_TOOLS.md). Verified live over the LAN via `curl` (health, 401 on bad
+token, `lookup_contact`, `music_control`). The Hermes-side skill that calls these webhooks is the
+remaining integration (user-owned; build against [DEVICE_TOOLS.md](DEVICE_TOOLS.md)). Next: Phase 5
+(hardening).
 
 **Known/deferred:** turn auto-close runs to the safety cap because there's no echo cancellation
 (the assistant's playback re-triggers VAD) — addressed in Phase 5 (AEC/turn-taking).

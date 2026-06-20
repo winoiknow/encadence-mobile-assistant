@@ -72,6 +72,34 @@
         <SeekBar android:id="@+id/threshold" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:max="100" />
 
+        <!-- Device tools (webhooks) -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/tools_section" android:textSize="22sp" android:textStyle="bold"
+            android:paddingTop="28dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/tools_subtitle" android:textSize="14sp"
+            android:paddingTop="2dp" android:paddingBottom="8dp" />
+
+        <Switch android:id="@+id/toolsEnabled" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/tools_enabled"
+            android:paddingTop="4dp" android:paddingBottom="8dp" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/tools_url_label" android:paddingTop="8dp" />
+        <TextView android:id="@+id/toolsUrl" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textIsSelectable="true"
+            android:textSize="16sp" android:fontFamily="monospace" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/tools_token_label" android:paddingTop="12dp" />
+        <TextView android:id="@+id/toolsToken" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="13sp"
+            android:fontFamily="monospace" />
+
+        <Button android:id="@+id/regenToken" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="@string/tools_regen" />
+
         <Button android:id="@+id/save" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="24dp"
             android:text="@string/action_save" />

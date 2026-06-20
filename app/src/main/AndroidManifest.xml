@@ -16,6 +16,25 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Phase 4: device-tool actions + webhook foreground server. Runtime perms are
+         pre-granted (webhooks have no Activity to prompt from; in-app flow is Phase 6). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- Package visibility (Android 11+) for navigation intents -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="google.navigation" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@android:drawable/sym_def_app_icon"
@@ -68,5 +87,15 @@
             android:name=".wake.WakeWordService"
             android:foregroundServiceType="microphone"
             android:exported="false" />
+
+        <!-- Phase 4: device-tools webhook server foreground service -->
+        <service
+            android:name=".tools.WebhookService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local webhook receiver for assistant device actions on the LAN" />
+        </service>
     </application>
 </manifest>

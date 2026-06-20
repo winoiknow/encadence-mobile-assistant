@@ -1,8 +1,13 @@
 package com.homelab.voiceassistant
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioButton
@@ -15,6 +20,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
+import com.homelab.voiceassistant.config.WebhookConfig
+import com.homelab.voiceassistant.tools.WebhookService
 import com.homelab.voiceassistant.wake.WakeModelStore
 import com.homelab.voiceassistant.wake.WakeWordService
 
@@ -29,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     private val server by lazy { ServerConfig(this) }
     private val wake by lazy { WakeConfig(this) }
     private val store by lazy { WakeModelStore(this) }
+    private val webhook by lazy { WebhookConfig(this) }
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importCustom { store.importFromUri(uri, displayName(uri)) }
@@ -79,6 +87,25 @@ class MainActivity : AppCompatActivity() {
             pickFile.launch(arrayOf("*/*"))
         }
 
+        // Device tools (webhooks)
+        val toolsEnabled = findViewById<Switch>(R.id.toolsEnabled)
+        val toolsUrl = findViewById<TextView>(R.id.toolsUrl)
+        val toolsToken = findViewById<TextView>(R.id.toolsToken)
+        toolsUrl.text = webhookBaseUrl()
+        toolsToken.text = webhook.token
+        toolsEnabled.isChecked = webhook.enabled
+        toolsEnabled.setOnCheckedChangeListener { _, checked ->
+            webhook.enabled = checked
+            if (checked) WebhookService.start(this) else WebhookService.stop(this)
+            toast(if (checked) "Device tools on" else "Device tools off")
+        }
+        toolsToken.setOnClickListener { copyToClipboard("device token", webhook.token) }
+        findViewById<Button>(R.id.regenToken).setOnClickListener {
+            toolsToken.text = webhook.regenerateToken()
+            if (webhook.enabled) { WebhookService.stop(this); WebhookService.start(this) }
+            toast("Token regenerated")
+        }
+
         findViewById<Button>(R.id.save).setOnClickListener {
             server.host = host.text.toString()
             server.model = model.text.toString()
@@ -126,6 +153,24 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun thresholdText(progress: Int) = "Detection threshold: %.2f".format(progress / 100f)
+
+    private fun webhookBaseUrl(): String = "http://${deviceIpv4() ?: "0.0.0.0"}:${webhook.port}"
+
+    /** First site-local IPv4 (the LAN address Hermes should target). */
+    private fun deviceIpv4(): String? =
+        runCatching {
+            NetworkInterface.getNetworkInterfaces().toList()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { it.inetAddresses.toList() }
+                .filterIsInstance<Inet4Address>()
+                .firstOrNull { it.isSiteLocalAddress }?.hostAddress
+        }.getOrNull()
+
+    private fun copyToClipboard(label: String, text: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, text))
+        toast(getString(R.string.copied))
+    }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 }

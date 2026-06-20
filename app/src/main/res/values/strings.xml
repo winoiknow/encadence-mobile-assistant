@@ -3,6 +3,16 @@
     <string name="assist_listening">Listening…</string>
     <string name="wake_notif_title">Voice Assistant</string>
     <string name="wake_notif_text">Listening for the wake word</string>
+    <string name="webhook_notif_title">Voice Assistant</string>
+    <string name="webhook_notif_text">Device tools ready</string>
+
+    <string name="tools_section">Device tools (webhooks)</string>
+    <string name="tools_subtitle">Hermes calls these on the LAN to run phone actions. Paste the URL and token into the Hermes skill.</string>
+    <string name="tools_enabled">Device tools server</string>
+    <string name="tools_url_label">Webhook base URL</string>
+    <string name="tools_token_label">Bearer token (tap to copy)</string>
+    <string name="tools_regen">Regenerate token</string>
+    <string name="copied">Copied</string>
 
     <string name="settings_title">Server configuration</string>
     <string name="settings_subtitle">Point the assistant at your speech2speech server. Stored on this device only.</string>

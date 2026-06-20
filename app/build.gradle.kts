@@ -73,4 +73,5 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)   // Phase 2 — event protocol
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.onnxruntime.android)          // Phase 3 — openWakeWord
+    implementation(libs.nanohttpd)                     // Phase 4 — device-tools webhook server
 }

@@ -3,6 +3,8 @@ package com.homelab.voiceassistant.voice
 import android.service.voice.VoiceInteractionService
 import android.util.Log
 import com.homelab.voiceassistant.config.WakeConfig
+import com.homelab.voiceassistant.config.WebhookConfig
+import com.homelab.voiceassistant.tools.WebhookService
 import com.homelab.voiceassistant.wake.WakeWordService
 
 /**
@@ -21,6 +23,7 @@ class AssistantInteractionService : VoiceInteractionService() {
         // Permitted-starter context for the mic FGS (Android 14+). Start wake listening only if
         // the user has it enabled (the toggle lets them stop the CPU/battery cost entirely).
         if (WakeConfig(this).enabled) WakeWordService.start(this)
+        if (WebhookConfig(this).enabled) WebhookService.start(this)
     }
 
     companion object {
