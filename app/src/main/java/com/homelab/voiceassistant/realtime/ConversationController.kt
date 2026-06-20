@@ -35,8 +35,9 @@ object ConversationController {
 
     /** After the model finishes a wake-word turn, wait this long for a follow-up before closing. */
     private const val FOLLOWUP_MS = 6_000L
-    /** Hard safety cap so a turn can never hold the mic/session forever. */
-    private const val MAX_TURN_MS = 60_000L
+    /** Hard safety cap so a turn can never hold the mic/session forever. Generous because
+     *  tool-driven turns (Hermes runs tools server-side) can have long silent gaps. */
+    private const val MAX_TURN_MS = 120_000L
 
     private var client: RealtimeClient? = null
     private var capture: AudioCapture? = null
@@ -104,6 +105,12 @@ object ConversationController {
             override fun onSpeechStarted() {
                 pl.flush()        // barge-in
                 followupGen++     // user is speaking again — cancel any pending follow-up close
+            }
+
+            override fun onResponseStarted() {
+                // A new response is being generated (often a tool-driven follow-up); don't let a
+                // pending follow-up close fire mid-response.
+                followupGen++
             }
 
             override fun onResponseDone() {

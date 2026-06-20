@@ -10,6 +10,7 @@
     <!-- Phase 2: microphone capture for the realtime turn. Runtime permission;
          the in-app request flow lands in Phase 6 (grant via adb for now). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /> <!-- AEC/NS/AGC effects -->
 
     <!-- Phase 3: always-on wake-word microphone foreground service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

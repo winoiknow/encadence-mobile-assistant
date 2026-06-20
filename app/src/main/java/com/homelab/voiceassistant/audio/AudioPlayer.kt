@@ -25,8 +25,10 @@ class AudioPlayer(private val rate: Int = 24_000) {
         )
         track = AudioTrack.Builder()
             .setAudioAttributes(
+                // VOICE_COMMUNICATION so this playback is the platform AEC's far-end reference,
+                // letting the capture-side AcousticEchoCanceler subtract the assistant's own audio.
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build(),
             )

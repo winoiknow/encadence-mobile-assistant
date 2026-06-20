@@ -38,8 +38,12 @@ token, `lookup_contact`, `music_control`). The Hermes-side skill that calls thes
 remaining integration (user-owned; build against [DEVICE_TOOLS.md](DEVICE_TOOLS.md)). Next: Phase 5
 (hardening).
 
-**Known/deferred:** turn auto-close runs to the safety cap because there's no echo cancellation
-(the assistant's playback re-triggers VAD) — addressed in Phase 5 (AEC/turn-taking).
+**Phase 5 (in progress) — AEC / turn-taking: done.** The realtime turn is now a full-duplex VoIP
+path: capture on `VOICE_COMMUNICATION` with `AcousticEchoCanceler`/`NoiseSuppressor`/`AGC`, playback
+on the `VOICE_COMMUNICATION` usage (the AEC far-end reference). The assistant's own audio is
+cancelled before the server's VAD sees it (verified: `speech_started: 0` during playback), so
+turns auto-close ~6 s after the last response — staying open through tool-driven multi-response
+turns (120 s safety cap). Remaining Phase 5: reconnect/backoff, boot-restart, battery onboarding.
 
 **Observed s2s event dialect** (pinned during Phase 2; the client is tolerant but for reference):
 the server emits `session.created` (no `session.updated`), `input_audio_buffer.speech_started/stopped`,

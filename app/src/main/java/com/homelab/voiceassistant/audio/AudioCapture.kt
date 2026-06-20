@@ -4,6 +4,10 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,8 +38,11 @@ class AudioCapture(
             val minBuf = AudioRecord.getMinBufferSize(
                 captureRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
             )
+            // VOICE_COMMUNICATION engages the platform's full-duplex voice path (echo reference
+            // = the voice-comm playback), so the assistant's own audio is cancelled before it
+            // reaches the server's VAD — the fix for phantom barge-in / turns not auto-closing.
             val rec = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 captureRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
                 maxOf(minBuf, captureRate / 5 * 2), // ~200 ms buffer
             )
@@ -45,6 +52,7 @@ class AudioCapture(
                 running = false
                 return@launch
             }
+            val effects = enableVoiceEffects(rec.audioSessionId)
             val frame = ShortArray(captureRate / 25) // ~40 ms frames
             try {
                 rec.startRecording()
@@ -56,9 +64,28 @@ class AudioCapture(
             } finally {
                 runCatching { rec.stop() }
                 rec.release()
+                effects.forEach { runCatching { it.release() } }
                 Log.i(TAG, "capture stopped")
             }
         }
+    }
+
+    /** Attach platform voice DSP (AEC/NS/AGC) to the capture session; returns them for release. */
+    private fun enableVoiceEffects(sessionId: Int): List<AudioEffect> {
+        val effects = mutableListOf<AudioEffect>()
+        if (AcousticEchoCanceler.isAvailable()) {
+            AcousticEchoCanceler.create(sessionId)?.let { it.enabled = true; effects += it }
+            Log.i(TAG, "AcousticEchoCanceler enabled")
+        } else {
+            Log.w(TAG, "AcousticEchoCanceler not available on this device")
+        }
+        if (NoiseSuppressor.isAvailable()) {
+            NoiseSuppressor.create(sessionId)?.let { it.enabled = true; effects += it }
+        }
+        if (AutomaticGainControl.isAvailable()) {
+            AutomaticGainControl.create(sessionId)?.let { it.enabled = true; effects += it }
+        }
+        return effects
     }
 
     fun stop() {
