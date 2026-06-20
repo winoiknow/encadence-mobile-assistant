@@ -62,6 +62,10 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    androidResources {
+        // Keep .wav uncompressed so SoundPool can open it via AssetFileDescriptor.
+        noCompress += "wav"
+    }
 }
 
 dependencies {

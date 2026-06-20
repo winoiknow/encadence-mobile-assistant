@@ -3,11 +3,14 @@ package com.homelab.voiceassistant.realtime
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.audio.AudioCapture
 import com.homelab.voiceassistant.audio.AudioPlayer
+import com.homelab.voiceassistant.audio.Earcon
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.wake.MicArbiter
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +45,7 @@ object ConversationController {
     private var client: RealtimeClient? = null
     private var capture: AudioCapture? = null
     private var player: AudioPlayer? = null
+    private var audioManager: AudioManager? = null
     @Volatile private var active = false
     @Volatile private var turnId = 0
     @Volatile private var followupGen = 0
@@ -65,10 +69,12 @@ object ConversationController {
         }
 
         Log.i(TAG, "startTurn(reason=$reason)")
+        Earcon.ensureLoaded(context) // preload so the chime is ready when the mic goes hot
         active = true
         this.reason = reason
         val myTurn = ++turnId
         MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
+        routeToSpeaker(context)     // voice-comm path (for AEC) but output to the loudspeaker
 
         // Safety net: never let a turn hold the mic/session past the cap.
         scope.launch {
@@ -93,6 +99,7 @@ object ConversationController {
                 // Open the mic only once the server has accepted the session, so a rejected
                 // connection (e.g. session_limit_reached) never lights up the mic.
                 if (capture != null) return
+                Earcon.playAcknowledge(context) // audible "listening now" cue as the mic goes hot
                 val cap = AudioCapture(onPcm = { bytes ->
                     client?.sendAudioAppend(Base64.encodeToString(bytes, Base64.NO_WRAP))
                 })
@@ -152,6 +159,32 @@ object ConversationController {
         capture?.stop(); capture = null
         client?.close(); client = null
         player?.stop(); player = null
+        restoreAudioRoute()
         MicArbiter.endExclusive() // let the wake-word loop reacquire the mic
+    }
+
+    /**
+     * Communication mode keeps the platform AEC engaged, but its default route is the earpiece.
+     * Explicitly select the built-in loudspeaker so the assistant is heard hands-free.
+     */
+    private fun routeToSpeaker(context: Context) {
+        val am = context.getSystemService(AudioManager::class.java)
+        audioManager = am
+        am.mode = AudioManager.MODE_IN_COMMUNICATION
+        val speaker = am.availableCommunicationDevices
+            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        if (speaker != null) {
+            Log.i(TAG, "route to built-in speaker: ${am.setCommunicationDevice(speaker)}")
+        } else {
+            Log.w(TAG, "no built-in speaker communication device found")
+        }
+    }
+
+    private fun restoreAudioRoute() {
+        audioManager?.let { am ->
+            runCatching { am.clearCommunicationDevice() }
+            am.mode = AudioManager.MODE_NORMAL
+        }
+        audioManager = null
     }
 }
