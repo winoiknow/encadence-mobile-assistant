@@ -16,18 +16,21 @@ import com.homelab.voiceassistant.realtime.TurnReason
  */
 class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
+    private val appContext = context.applicationContext
+
     override fun onCreateContentView(): View =
         layoutInflater.inflate(R.layout.voice_session, null)
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         Log.i(TAG, "onShow: assist triggered (showFlags=$showFlags)")
-        ConversationController.startTurn(TurnReason.ASSIST_GESTURE)
+        ConversationController.startTurn(appContext, TurnReason.ASSIST_GESTURE)
     }
 
     override fun onHide() {
         super.onHide()
         Log.i(TAG, "onHide")
+        ConversationController.endTurn()
     }
 
     companion object {

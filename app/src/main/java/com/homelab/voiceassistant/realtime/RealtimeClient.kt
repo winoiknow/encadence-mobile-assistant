@@ -1,0 +1,144 @@
+package com.homelab.voiceassistant.realtime
+
+import android.util.Base64
+import android.util.Log
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.util.concurrent.TimeUnit
+
+/**
+ * WebSocket client to the speech2speech server, speaking the OpenAI-Realtime GA event
+ * protocol. We own both ends, so the client is deliberately tolerant: it logs every
+ * event type on the first session to pin the server's exact dialect, and matches audio
+ * deltas by suffix rather than an exact name (GA renamed these to `response.output_audio.*`).
+ *
+ * Phase 2 handles audio in/out only. Function-calling events arrive in Phase 4.
+ */
+class RealtimeClient(
+    private val host: String,   // wss://HOST:PORT/v1/realtime
+    private val model: String,
+    private val token: String,
+    private val callbacks: Callbacks,
+) {
+    interface Callbacks {
+        fun onConnected()
+        fun onAudioDelta(pcm24: ByteArray)
+        fun onSpeechStarted()
+        fun onError(message: String)
+        fun onClosed()
+    }
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val client = OkHttpClient.Builder()
+        .pingInterval(20, TimeUnit.SECONDS) // keep the socket warm
+        .build()
+    private var ws: WebSocket? = null
+    @Volatile private var loggedFirstSession = false
+
+    fun connect() {
+        val url = if (model.isBlank()) host else "$host?model=$model"
+        val req = Request.Builder()
+            .url(url)
+            .apply { if (token.isNotBlank()) addHeader("Authorization", "Bearer $token") }
+            .build()
+        Log.i(TAG, "connecting to $url")
+        ws = client.newWebSocket(req, listener)
+    }
+
+    /** Configure the session: PCM16 in/out, server-side VAD turn detection. */
+    fun sendSessionUpdate(instructions: String, voice: String) {
+        val session = buildJsonObject {
+            put("type", "realtime")
+            put("instructions", instructions)
+            putJsonObject("audio") {
+                putJsonObject("input") {
+                    put("format", "pcm16")
+                    putJsonObject("turn_detection") { put("type", "server_vad") }
+                }
+                putJsonObject("output") {
+                    put("format", "pcm16")
+                    if (voice.isNotBlank()) put("voice", voice)
+                }
+            }
+            putJsonArray("tools") { } // populated in Phase 4
+            put("tool_choice", "auto")
+        }
+        val msg = buildJsonObject {
+            put("type", "session.update")
+            put("session", session)
+        }
+        ws?.send(json.encodeToString(JsonObject.serializer(), msg))
+        Log.i(TAG, "sent session.update")
+    }
+
+    /** Append a base64 PCM16 (24 kHz) frame. With server_vad no manual commit is needed. */
+    fun sendAudioAppend(base64Pcm: String) {
+        ws?.send("""{"type":"input_audio_buffer.append","audio":"$base64Pcm"}""")
+    }
+
+    fun close() {
+        ws?.close(1000, "client closing")
+        ws = null
+    }
+
+    private val listener = object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            Log.i(TAG, "socket open")
+            callbacks.onConnected()
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) = handleEvent(text)
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            Log.e(TAG, "socket failure: ${t.message}")
+            callbacks.onError(t.message ?: "socket failure")
+            callbacks.onClosed()
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            Log.i(TAG, "socket closed: $code $reason")
+            callbacks.onClosed()
+        }
+    }
+
+    private fun handleEvent(text: String) {
+        val type = runCatching {
+            json.parseToJsonElement(text).jsonObject["type"]?.jsonPrimitive?.content
+        }.getOrNull() ?: return
+
+        // Pin the dialect: log the full first session's event types.
+        if (!loggedFirstSession) Log.i(TAG, "event: $type")
+
+        when {
+            type == "session.created" || type == "session.updated" -> {
+                Log.i(TAG, "<= $type")
+                if (type == "session.updated") loggedFirstSession = true
+            }
+            type.endsWith("audio.delta") -> {
+                val b64 = runCatching {
+                    json.parseToJsonElement(text).jsonObject["delta"]?.jsonPrimitive?.content
+                }.getOrNull()
+                if (b64 != null) callbacks.onAudioDelta(Base64.decode(b64, Base64.NO_WRAP))
+            }
+            type == "input_audio_buffer.speech_started" -> callbacks.onSpeechStarted()
+            type == "error" -> {
+                Log.e(TAG, "<= error: $text")
+                callbacks.onError(text)
+            }
+            else -> Log.d(TAG, "<= $type")
+        }
+    }
+
+    private companion object { const val TAG = "RealtimeClient" }
+}
