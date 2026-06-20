@@ -302,8 +302,12 @@ server, then implement tools **one at a time**.
 reboots, and battery optimization.
 
 ### Scope / tasks (from §11 step 5)
-- **Reconnect/backoff:** `onFailure` → exponential backoff reconnect in `RealtimeClient`;
-  resume cleanly mid-conversation where possible.
+- **Reconnect/backoff (DONE):** `RealtimeClient.onFailure` → bounded exponential backoff reconnect
+  (500 ms → 8 s cap, 5 attempts) on a single-thread scheduler, transparent to the turn — a
+  deliberate `close()` or a clean server close stays terminal; only failures retry. The retry
+  ladder resets on a healthy `session.created`. Each reconnect is a fresh server session, so the
+  controller re-injects the user context on every `onSessionReady`; in-flight audio across the gap
+  is dropped. `onError` surfaces (ending the turn) only after the cap is hit.
 - **Barge-in:** on `input_audio_buffer.speech_started` (or the server's equivalent), flush the
   `AudioTrack` so the user can interrupt the assistant mid-utterance (§7.3).
 - **Echo cancellation + turn-taking (deferred from Phase 3).** Observed in Phase 3: with no AEC,
@@ -312,10 +316,22 @@ reboots, and battery optimization.
   window). Fix needs acoustic echo cancellation (e.g. `AudioRecord` with
   `VOICE_COMMUNICATION` source + `AcousticEchoCanceler`, or server-side AEC) and/or gating mic
   input during playback. Until then the turn lifecycle is functional but "wonky".
-- **Boot restart:** `BootReceiver` (`RECEIVE_BOOT_COMPLETED`) restarts the wake-word listener
-  after reboot.
-- **Battery survival:** onboarding asks for **battery: Unrestricted** and optionally
-  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` so the OS doesn't kill the listener (§2).
+- **Boot restart (DONE — verified on a real reboot):** two paths, because Android 14+ forbids
+  starting a **microphone** FGS from a background context like a `BOOT_COMPLETED` receiver.
+  - *Wake mic FGS:* restored by the **assistant role** — at boot (after first unlock) the system
+    re-binds `AssistantInteractionService`, whose `onReady()` starts `WakeWordService` from that
+    permitted-starter context (logcat confirms `Background started FGS: Allowed … ACTIVITY_STARTER`).
+  - *Webhook server (`specialUse`):* restored by `BootReceiver` (`RECEIVE_BOOT_COMPLETED`), which
+    *can* legally start a non-while-in-use FGS from boot. The receiver deliberately does **not**
+    touch the mic FGS.
+  - **Critical finding for Phase 6:** the onboarding must make the app the **VoiceInteractionService**
+    (sets `secure voice_interaction_service`), not merely the assist-role holder (`secure assistant`).
+    Granting only the role (e.g. `cmd role add-role-holder`) leaves `voice_interaction_service`
+    empty, so the system never binds the VIS at boot and the wake listener does **not** auto-restart.
+    Selecting the app via **Settings → Apps → Default apps → Digital assistant app** sets both.
+- **Battery survival (DONE):** Settings exposes an **"Allow unrestricted battery use"** control
+  (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, with `PowerManager.isIgnoringBatteryOptimizations`
+  status), so the OS doesn't Doze-kill the always-on listener (§2). Folded into Phase 6 onboarding.
 - **Mic arbiter robustness:** guarantee the mic is released on every error path so the detector
   always recovers.
 - **Network resilience:** handle GrapheneOS per-app Network toggle being off gracefully (clear
@@ -358,9 +374,17 @@ access without `adb`.
 - Guided onboarding requesting, in order: notifications, mic, then per-feature runtime perms
   (calls, SMS, contacts, location) at first use.
 - **Role/special-access steps that aren't runtime prompts** (§9): deep-link the user to set the app
-  as **Digital assistant app**, grant **Notification access** (if using rich music), and set
-  **battery: Unrestricted**. Use `RoleManager` where available; otherwise open the right Settings
-  screen with instructions.
+  as **Digital assistant app**, grant **Notification access** (if using rich music), grant
+  **"Display over other apps"** (turn overlay), and set **battery: Unrestricted**. Use `RoleManager`
+  where available; otherwise open the right Settings screen with instructions.
+  - **Must set `voice_interaction_service`, not just the assist role** (Phase 5 finding): the
+    Digital-assistant selection has to bind our `VoiceInteractionService` (which sets
+    `secure voice_interaction_service`), or the wake listener won't auto-restart at boot. Selecting
+    via **Settings → Default apps → Digital assistant app** does this; granting only the
+    `android.app.role.ASSISTANT` role does not. Onboarding should verify `voice_interaction_service`
+    points at us and re-route the user to the correct Settings screen if only the role is set.
+  - The overlay (`SYSTEM_ALERT_WINDOW`) and battery (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) grants
+    already have status+grant controls in Settings (Phase 5) — onboarding just sequences them.
 - `SettingsActivity` (already referenced since Phase 1): s2s host/model/token, voice id,
   wake-word sensitivity, enable/disable rich music control, "test my voice" /
   "test connection" buttons. (Sample rates are fixed per Phase 0 — not user-configurable.)

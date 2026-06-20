@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
 import java.net.Inet4Address
@@ -126,6 +127,27 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Background reliability — exempt the always-on listener from battery optimization.
+        val batteryStatus = findViewById<TextView>(R.id.batteryStatus)
+        refreshBatteryStatus(batteryStatus)
+        findViewById<Button>(R.id.batteryGrant).setOnClickListener {
+            if (isIgnoringBatteryOptimizations()) {
+                toast(getString(R.string.battery_granted))
+            } else {
+                // Direct opt-out prompt (allowed for an always-on assistant); falls back to the
+                // battery-optimization settings list if no app handles the direct intent.
+                val direct = Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName"),
+                )
+                if (direct.resolveActivity(packageManager) != null) {
+                    startActivity(direct)
+                } else {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }
+        }
+
         findViewById<Button>(R.id.save).setOnClickListener {
             server.host = host.text.toString()
             server.model = model.text.toString()
@@ -144,14 +166,27 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Reflect a grant the user may have just toggled in system Settings.
+        // Reflect grants the user may have just toggled in system Settings.
         findViewById<TextView?>(R.id.overlayStatus)?.let { refreshOverlayStatus(it) }
+        findViewById<TextView?>(R.id.batteryStatus)?.let { refreshBatteryStatus(it) }
     }
 
     private fun refreshOverlayStatus(status: TextView) {
         status.text = getString(
             if (Settings.canDrawOverlays(this)) R.string.overlay_granted
             else R.string.overlay_not_granted,
+        )
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun refreshBatteryStatus(status: TextView) {
+        status.text = getString(
+            if (isIgnoringBatteryOptimizations()) R.string.battery_granted
+            else R.string.battery_not_granted,
         )
     }
 

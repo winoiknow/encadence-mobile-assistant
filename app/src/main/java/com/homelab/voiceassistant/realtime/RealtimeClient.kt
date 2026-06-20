@@ -16,6 +16,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
@@ -53,14 +54,46 @@ class RealtimeClient(
     private var ws: WebSocket? = null
     @Volatile private var loggedFirstSession = false
 
+    // Reconnect/backoff (Phase 5): a transient socket failure mid-turn is retried with bounded
+    // exponential backoff instead of killing the turn. A deliberate close() or a clean server
+    // close is terminal. The server makes a fresh session on reconnect, so onSessionReady fires
+    // again and the controller re-injects context — in-flight audio across the gap is lost.
+    private val reconnect = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "rt-reconnect").apply { isDaemon = true }
+    }
+    @Volatile private var closedByClient = false
+    @Volatile private var attempts = 0
+
     fun connect() {
+        closedByClient = false
+        open()
+    }
+
+    private fun open() {
         val url = if (model.isBlank()) host else "$host?model=$model"
         val req = Request.Builder()
             .url(url)
             .apply { if (token.isNotBlank()) addHeader("Authorization", "Bearer $token") }
             .build()
-        Log.i(TAG, "connecting to $url")
+        Log.i(TAG, "connecting to $url" + if (attempts > 0) " (retry $attempts/$MAX_RECONNECTS)" else "")
         ws = client.newWebSocket(req, listener)
+    }
+
+    /** Schedule a backoff reconnect, or give up (terminal onError) past the cap. */
+    private fun scheduleReconnect(cause: String) {
+        if (closedByClient) { callbacks.onClosed(); return }
+        if (attempts >= MAX_RECONNECTS) {
+            Log.e(TAG, "giving up after $attempts reconnect attempts ($cause)")
+            callbacks.onError("connection lost: $cause")
+            callbacks.onClosed()
+            return
+        }
+        val delayMs = (BASE_BACKOFF_MS shl attempts).coerceAtMost(MAX_BACKOFF_MS)
+        attempts++
+        Log.w(TAG, "socket lost ($cause) — reconnecting in ${delayMs}ms")
+        runCatching {
+            reconnect.schedule({ if (!closedByClient) open() }, delayMs, TimeUnit.MILLISECONDS)
+        }
     }
 
     /** Configure the session: PCM16 in/out, server-side VAD turn detection. */
@@ -121,6 +154,8 @@ class RealtimeClient(
     }
 
     fun close() {
+        closedByClient = true
+        runCatching { reconnect.shutdownNow() }
         ws?.close(1000, "client closing")
         ws = null
     }
@@ -134,12 +169,15 @@ class RealtimeClient(
         override fun onMessage(webSocket: WebSocket, text: String) = handleEvent(text)
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            // Transient drop (network blip, server restart): retry with backoff rather than
+            // ending the turn. scheduleReconnect surfaces onError only once retries are exhausted.
             Log.e(TAG, "socket failure: ${t.message}")
-            callbacks.onError(t.message ?: "socket failure")
-            callbacks.onClosed()
+            scheduleReconnect(t.message ?: "socket failure")
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            // A clean close (server ended the session, or our own close()) is terminal — only
+            // failures reconnect.
             Log.i(TAG, "socket closed: $code $reason")
             callbacks.onClosed()
         }
@@ -157,6 +195,7 @@ class RealtimeClient(
             type == "session.created" || type == "session.updated" -> {
                 Log.i(TAG, "<= $type")
                 loggedFirstSession = true // dialect pinned; stop per-event INFO logging
+                attempts = 0              // healthy session — reset the backoff ladder
                 callbacks.onSessionReady()
             }
             type.endsWith("audio.delta") -> {
@@ -182,5 +221,10 @@ class RealtimeClient(
         }
     }
 
-    private companion object { const val TAG = "RealtimeClient" }
+    private companion object {
+        const val TAG = "RealtimeClient"
+        const val MAX_RECONNECTS = 5
+        const val BASE_BACKOFF_MS = 500L
+        const val MAX_BACKOFF_MS = 8_000L
+    }
 }

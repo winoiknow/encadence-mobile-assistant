@@ -53,10 +53,19 @@ while the assistant speaks (needs "Display over other apps", offered in Settings
 instructions** field injects per-user need-to-know context at turn start via
 `conversation.item.create` (system message — not `session.update`, which the server rejects).
 
-Remaining Phase 5: reconnect/backoff, boot-restart, battery onboarding. **Android Auto** was
-investigated and ruled out of scope (Google-dependent, no third-party voice slot — see
-[DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) Phase 8); a Bluetooth "car mode" is the fitting
-alternative.
+**Phase 5 hardening — complete.** `RealtimeClient` now reconnects on a transient socket drop with
+bounded exponential backoff (500 ms→8 s, 5 tries) transparently to the turn; a clean/server close
+stays terminal. Boot-restart is verified on a real reboot: the wake **microphone** FGS is restored
+by the assistant role's `onReady` (the only legal mic-FGS start at boot), and the `specialUse`
+webhook server by a `BootReceiver`. A **battery-unrestricted** control
+(`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) is in Settings. **Key onboarding finding:** the app must be
+bound as the system **VoiceInteractionService** (`secure voice_interaction_service`), not merely the
+assist-role holder, or the wake listener won't auto-restart at boot — Phase 6 must route the user
+through *Settings → Default apps → Digital assistant app* (which sets both).
+
+**Android Auto** was investigated and ruled out of scope (Google-dependent, no third-party voice
+slot — see [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) Phase 8); a Bluetooth "car mode" is the
+fitting alternative.
 
 **Observed s2s event dialect** (pinned during Phase 2; the client is tolerant but for reference):
 the server emits `session.created` (no `session.updated`), `input_audio_buffer.speech_started/stopped`,

@@ -102,12 +102,14 @@ object ConversationController {
             }
 
             override fun onSessionReady() {
-                // Open the mic only once the server has accepted the session, so a rejected
-                // connection (e.g. session_limit_reached) never lights up the mic.
-                if (capture != null) return
-                // Layer the user's standing context on top of the server-side persona before
-                // any audio, so the model has it for the first reply.
+                // Layer the user's standing context on top of the server-side persona before any
+                // audio. Re-sent on every (re)connect since each socket gets a fresh server session.
                 client?.sendUserContext(serverConfig.instructions)
+                // Open the mic only once the server has accepted the session, so a rejected
+                // connection (e.g. session_limit_reached) never lights up the mic. On a backoff
+                // reconnect capture is already running, so the chime/overlay/capture below are
+                // first-session only.
+                if (capture != null) return
                 Earcon.playAcknowledge(context) // audible "listening now" cue as the mic goes hot
                 TurnOverlay.listening()
                 val cap = AudioCapture(onPcm = { bytes ->

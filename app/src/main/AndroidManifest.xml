@@ -17,6 +17,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Phase 5: restart background services after reboot, and ask the OS not to kill the
+         always-on listener under battery optimization. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Phase 4: device-tool actions + webhook foreground server. Runtime perms are
          pre-granted (webhooks have no Activity to prompt from; in-app flow is Phase 6). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -103,5 +108,16 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Local webhook receiver for assistant device actions on the LAN" />
         </service>
+
+        <!-- Phase 5: restore services after reboot (mic FGS is restored via the assistant
+             role's onReady; this receiver restarts the specialUse webhook server). -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

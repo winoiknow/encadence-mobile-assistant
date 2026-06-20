@@ -34,6 +34,12 @@
     <string name="overlay_granted">Overlay permission granted</string>
     <string name="overlay_not_granted">Overlay permission not granted</string>
 
+    <string name="battery_section">Background reliability</string>
+    <string name="battery_subtitle">Let the always-on listener survive battery optimization and overnight Doze. Without this the OS may kill wake-word detection.</string>
+    <string name="battery_grant">Allow unrestricted battery use</string>
+    <string name="battery_granted">Battery optimization disabled (unrestricted)</string>
+    <string name="battery_not_granted">Battery optimization active — listener may be killed</string>
+
     <string name="wake_section">Wake word</string>
     <string name="wake_enabled">Wake word detection</string>
     <string name="wake_subtitle">Choose the built-in keyword or supply a custom openWakeWord .onnx model. Stored on this device only.</string>
