@@ -332,10 +332,13 @@ reboots, and battery optimization.
 - **Battery survival (DONE):** Settings exposes an **"Allow unrestricted battery use"** control
   (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, with `PowerManager.isIgnoringBatteryOptimizations`
   status), so the OS doesn't Doze-kill the always-on listener (§2). Folded into Phase 6 onboarding.
-- **Mic arbiter robustness:** guarantee the mic is released on every error path so the detector
-  always recovers.
-- **Network resilience:** handle GrapheneOS per-app Network toggle being off gracefully (clear
-  error, not a crash).
+- **Mic arbiter robustness (DONE):** the whole `startTurn` setup runs under a try/catch that calls
+  `endTurn()` on any throwable, and `endTurn()` isolates each teardown step in `runCatching` so a
+  failure can't skip `MicArbiter.endExclusive()` — the wake-word loop can always reacquire the mic.
+- **Network resilience (DONE):** `startTurn` pre-checks for an INTERNET-capable active network
+  (`ConnectivityManager`); with the GrapheneOS per-app Network toggle off / airplane mode it logs a
+  clear message and aborts before lighting the mic or churning reconnects — no crash. Verified
+  on-device (airplane mode + assist trigger → "no usable network — not starting turn").
 
 **UX / visibility (added — addressed before Phase 6 onboarding):**
 - **App icon (DONE):** adaptive launcher icon shipped in the APK (`mipmap-anydpi-v26` + vector

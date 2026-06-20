@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -71,6 +73,12 @@ object ConversationController {
             Log.w(TAG, "server not configured — set the endpoint in Settings (MainActivity)")
             return
         }
+        if (!hasNetwork(context)) {
+            // GrapheneOS per-app Network toggle off, airplane mode, or no connectivity. Fail fast
+            // with a clear log instead of lighting the mic and churning through reconnect attempts.
+            Log.w(TAG, "no usable network — not starting turn (check the per-app Network toggle / connectivity)")
+            return
+        }
 
         Log.i(TAG, "startTurn(reason=$reason)")
         Earcon.ensureLoaded(context) // preload so the chime is ready when the mic goes hot
@@ -78,6 +86,10 @@ object ConversationController {
         speaking = false
         this.reason = reason
         val myTurn = ++turnId
+
+        // Any failure during setup (audio routing, player, socket) must release the mic and reset
+        // state so the wake-word loop recovers — never leave the arbiter latched.
+        try {
         MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
         routeToSpeaker(context)     // voice-comm path (for AEC) but output to the loudspeaker
         TurnOverlay.show(context)   // floating waveform: visual cue of listen/speak state
@@ -172,6 +184,10 @@ object ConversationController {
             token = serverConfig.token,
             callbacks = callbacks,
         ).also { it.connect() }
+        } catch (t: Throwable) {
+            Log.e(TAG, "startTurn setup failed — releasing mic and resources: ${t.message}", t)
+            endTurn()
+        }
     }
 
     fun endTurn() {
@@ -179,12 +195,14 @@ object ConversationController {
         Log.i(TAG, "endTurn")
         active = false
         speaking = false
-        capture?.stop(); capture = null
-        client?.close(); client = null
-        player?.stop(); player = null
-        TurnOverlay.hide()
-        restoreAudioRoute()
-        MicArbiter.endExclusive() // let the wake-word loop reacquire the mic
+        // Each teardown step is isolated so one failure can't skip the mic-arbiter release below —
+        // the wake-word loop must always be able to reacquire the mic.
+        runCatching { capture?.stop() }; capture = null
+        runCatching { client?.close() }; client = null
+        runCatching { player?.stop() }; player = null
+        runCatching { TurnOverlay.hide() }
+        runCatching { restoreAudioRoute() }
+        MicArbiter.endExclusive() // always release — even if a step above threw
     }
 
     /**
@@ -210,5 +228,17 @@ object ConversationController {
             am.mode = AudioManager.MODE_NORMAL
         }
         audioManager = null
+    }
+
+    /**
+     * True if there's a network with internet capability. On GrapheneOS the per-app Network toggle
+     * being off (or airplane mode) shows up as no active/INTERNET-capable network for this app.
+     * Returns true if the service is unavailable, so a probe failure never blocks a turn.
+     */
+    private fun hasNetwork(context: Context): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 }
