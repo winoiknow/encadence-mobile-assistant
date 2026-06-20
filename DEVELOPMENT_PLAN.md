@@ -174,6 +174,11 @@ handoff between the detector and the realtime turn.
 - `WakeWordService : Service` with `foregroundServiceType="microphone"` (§4.3), started from a
   **permitted starter** — `VoiceInteractionService.onReady()` or an Activity the user opened
   (§2: you can't freely start a mic FGS from the background on Android 14+).
+- **Prerequisite — onnxruntime 16 KB page alignment.** GrapheneOS flagged (Phase 2) that
+  `onnxruntime-android` 1.19.0's native libs (`libonnxruntime.so`, `libonnxruntime4j_jni.so`)
+  are **not 16 KB-aligned**; on a 16 KB-page device they won't load at all. Before wiring the
+  detector, bump to an onnxruntime release that ships 16 KB-aligned libs (1.20+) and re-verify on
+  device.
 - openWakeWord integration per §6 (openWakeWord variant): run the **48 kHz** `AudioRecord` loop,
   **downsample 48→16 kHz** (openWakeWord operates on 16 kHz), feed those frames through the ONNX
   model via `onnxruntime-android`, threshold the detection score, and call
