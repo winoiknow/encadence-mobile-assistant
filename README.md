@@ -15,6 +15,7 @@ in the path.
 | [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | Phased delivery plan (Phases 0–8) with exit criteria |
 | [DECISIONS.md](DECISIONS.md) | Locked decisions (wake engine, audio rate, call/SMS depth, identity) |
 | [DEVICE_TOOLS.md](DEVICE_TOOLS.md) | Webhook contract for the Hermes skill (device-tool endpoints + auth) |
+| [REVERSE_CHANNEL_SPEC.md](REVERSE_CHANNEL_SPEC.md) | Shelved design: phone-initiated outbound control channel (alternative to WG inbound webhooks) |
 
 ## Status
 
