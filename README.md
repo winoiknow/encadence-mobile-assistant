@@ -49,8 +49,10 @@ full-duplex VoIP path: capture on `VOICE_COMMUNICATION` with
 `AcousticEchoCanceler`/`NoiseSuppressor`/`AGC`, playback on the `VOICE_COMMUNICATION` usage (the AEC
 far-end reference). The assistant's own audio is cancelled before the server's VAD sees it
 (verified: `speech_started: 0` during playback), so turns auto-close ~6 s after the last response —
-staying open through tool-driven multi-response turns (120 s safety cap). An **acknowledge chime**
-fires as the mic goes hot and audio routes to the **loudspeaker** (not the earpiece).
+staying open through tool-driven multi-response turns. A watchdog ends a turn only on prolonged
+**inactivity** (60 s idle backstop) or an absolute runaway guard (15 min), and **never while a
+response is streaming**, so long tool-driven replies are not cut off mid-sentence. An **acknowledge
+chime** fires as the mic goes hot and audio routes to the **loudspeaker** (not the earpiece).
 
 UX visibility added before onboarding: an **adaptive launcher icon** (mic + soundwaves) ships in
 the APK; a floating **turn-status overlay** (`TurnOverlay`/`WaveformView`,
