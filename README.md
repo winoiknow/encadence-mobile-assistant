@@ -76,13 +76,16 @@ other apps, and Unrestricted battery. Each row shows ✓/required with a one-tap
 grants**. Verified on-device that the checklist mirrors real grant state. Remaining: a clean-device
 end-to-end walkthrough and optional "test connection" buttons.
 
-**Phase 7 — turn-control safety (in progress).** Prompted by a live false-wake loop: the turn
-overlay (`TurnOverlay`) is now a **centered modal** — dimmed scrim + a card with status, waveform,
-and a large red **Stop** button that hard-cancels the turn (wake turns; assist turns cancel via
-Back/Home → `onHide`). A spoken **"goodbye"** closer (matched from the server's
-`input_audio_transcription.completed`) ends the turn immediately and recycles the socket instead of
-leaving the mic hot through the 6 s follow-up window. Wake-word accuracy/latency tuning (threshold
-sweep, pre-roll ring buffer) is the remaining Phase 7 work.
+**Phase 7 — turn-control safety (in progress).** Prompted by a live false-wake loop: the turn UI is
+now a **centered modal** — dimmed scrim + a card with status, animated waveform, and a large red
+**Stop** button that hard-cancels the turn. The card is hosted on whichever window is on top:
+`TurnOverlay` (`TYPE_APPLICATION_OVERLAY`) for wake-word turns, and **inside the VoiceInteractionSession
+content view** for assist-gesture turns (that session window greys the screen and sits above the
+overlay, so the Stop button must live in it — fixing an observed "can't tap stop"). A spoken
+**"goodbye"** closer (matched from the server's `input_audio_transcription.completed`) ends the turn
+immediately and recycles the socket instead of leaving the mic hot through the 6 s follow-up window.
+Wake-word accuracy/latency tuning (threshold sweep, pre-roll ring buffer) is the remaining Phase 7
+work.
 
 **Observed s2s event dialect** (pinned during Phase 2; the client is tolerant but for reference):
 the server emits `session.created` (no `session.updated`), `input_audio_buffer.speech_started/stopped`,

@@ -431,12 +431,17 @@ phase, not a vendor swap (openWakeWord was locked in Phase 0).
 
 A false wake on background noise left a turn with no manual escape, and the hot mic kept feeding
 the LLM from ambient sound. Fixed before tuning:
-- **Modal, centered cancel overlay:** `TurnOverlay` is now a full-screen modal — a dimmed scrim
-  plus a centered card (status label + waveform + a large red **Stop** button) instead of a small
-  bottom strip. The window is touchable (`FLAG_NOT_FOCUSABLE`, no `FLAG_NOT_TOUCHABLE`) so **Stop**
-  hard-cancels the turn (`endTurn`). For wake-word turns the overlay is topmost; for assist-gesture
-  turns the VoiceInteractionSession window sits above it, but those already cancel via Back/Home
-  (`AssistantSession.onHide → endTurn`). Verified the window stack and both close paths on-device.
+- **Modal, centered cancel UI — on both surfaces.** A dimmed scrim + centered card (status label +
+  animated waveform + a large red **Stop** button) replaces the old bottom strip. Crucially, it's
+  rendered on **whichever window is on top for the turn type**, because they differ:
+  - *Wake-word turns* have no session window → the `TurnOverlay` (`TYPE_APPLICATION_OVERLAY`,
+    touchable) is topmost; its Stop button cancels.
+  - *Assist-gesture turns* put the **VoiceInteractionSession** window on top (it greys the whole
+    screen), which sat *above* `TurnOverlay` and blocked its Stop button (observed live: "can't tap
+    stop"). Fixed by hosting the same card **inside the session content view** (`voice_session.xml`
+    + `AssistantSession`): Stop → `hide()` → `onHide` → `endTurn`. `TurnOverlay` is now shown for
+    wake turns only; `ConversationController.attachTurnUi` feeds the session card's waveform.
+  - Verified on-device: tapping Stop in the assist card fires `Stop tapped → onHide → endTurn`.
 - **Spoken "goodbye" closer:** `RealtimeClient` surfaces `input_audio_transcription.completed`;
   `ConversationController.onUserTranscript` matches a closer phrase ("goodbye"/"good bye"/"good-bye")
   and calls `endTurn()` immediately — closing the socket and returning the mic to the wake detector

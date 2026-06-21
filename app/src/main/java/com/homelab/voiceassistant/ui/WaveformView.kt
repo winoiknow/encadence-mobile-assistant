@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
+import android.util.AttributeSet
 import android.view.View
 import kotlin.math.abs
 import kotlin.math.sin
@@ -17,7 +18,10 @@ import kotlin.math.sin
  * Colour signals the turn phase: green while the user is being heard, blue while the assistant
  * speaks, dim grey while connecting. Self-animating via [postInvalidateOnAnimation].
  */
-class WaveformView(context: Context) : View(context) {
+class WaveformView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : View(context, attrs) {
 
     private val bars = 9
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }

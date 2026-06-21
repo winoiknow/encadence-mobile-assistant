@@ -16,6 +16,7 @@ import com.homelab.voiceassistant.audio.Earcon
 import com.homelab.voiceassistant.audio.PcmUtil
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.ui.TurnOverlay
+import com.homelab.voiceassistant.ui.WaveformView
 import com.homelab.voiceassistant.wake.MicArbiter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,20 @@ object ConversationController {
     @Volatile private var followupGen = 0
     /** True while the assistant is the one talking — routes audio levels to the right viz color. */
     @Volatile private var speaking = false
+    /** Waveform hosted by the assist session's own window (set while an assist turn is shown). */
+    @Volatile private var sessionWave: WaveformView? = null
     private var reason: TurnReason = TurnReason.ASSIST_GESTURE
+
+    /**
+     * Let the assist session register/clear its in-window waveform. Assist turns draw their UI in
+     * the VoiceInteractionSession window (which is on top); wake turns use [TurnOverlay] instead.
+     */
+    fun attachTurnUi(wave: WaveformView?) { sessionWave = wave }
+
+    // Route turn-state UI to whichever surface is active (overlay for wake, session card for assist).
+    private fun uiListening() { TurnOverlay.listening(); sessionWave?.setListening() }
+    private fun uiSpeaking() { TurnOverlay.speaking(); sessionWave?.setSpeaking() }
+    private fun uiLevel(rms: Float) { TurnOverlay.level(rms); sessionWave?.setLevel(rms) }
 
     fun startTurn(context: Context, reason: TurnReason) {
         if (active) {
@@ -92,7 +106,9 @@ object ConversationController {
         try {
         MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
         routeToSpeaker(context)     // voice-comm path (for AEC) but output to the loudspeaker
-        TurnOverlay.show(context) { endTurn() } // modal waveform + Stop button: always cancellable
+        // Wake turns have no other UI, so show the modal overlay. Assist turns draw the same
+        // card in their own (on-top) session window — see AssistantSession.
+        if (reason == TurnReason.WAKE_WORD) TurnOverlay.show(context) { endTurn() }
 
         // Safety net: never let a turn hold the mic/session past the cap.
         scope.launch {
@@ -123,10 +139,10 @@ object ConversationController {
                 // first-session only.
                 if (capture != null) return
                 Earcon.playAcknowledge(context) // audible "listening now" cue as the mic goes hot
-                TurnOverlay.listening()
+                uiListening()
                 val cap = AudioCapture(onPcm = { bytes ->
                     client?.sendAudioAppend(Base64.encodeToString(bytes, Base64.NO_WRAP))
-                    if (!speaking) TurnOverlay.level(PcmUtil.rms(bytes)) // green: hearing the user
+                    if (!speaking) uiLevel(PcmUtil.rms(bytes)) // green: hearing the user
                 })
                 capture = cap
                 cap.start(scope)
@@ -134,7 +150,7 @@ object ConversationController {
 
             override fun onAudioDelta(pcm24: ByteArray) {
                 pl.write(pcm24)
-                TurnOverlay.level(PcmUtil.rms(pcm24)) // blue: assistant speaking
+                uiLevel(PcmUtil.rms(pcm24)) // blue: assistant speaking
             }
 
             override fun onUserTranscript(text: String) {
@@ -151,7 +167,7 @@ object ConversationController {
                 pl.flush()        // barge-in
                 followupGen++     // user is speaking again — cancel any pending follow-up close
                 speaking = false
-                TurnOverlay.listening()
+                uiListening()
             }
 
             override fun onResponseStarted() {
@@ -159,14 +175,14 @@ object ConversationController {
                 // pending follow-up close fire mid-response.
                 followupGen++
                 speaking = true
-                TurnOverlay.speaking()
+                uiSpeaking()
             }
 
             override fun onResponseDone() {
                 // Wake turns have no UI to dismiss: after the reply, wait a short follow-up window
                 // for the user to continue; close if they stay quiet. Assist turns end via onHide.
                 speaking = false
-                TurnOverlay.listening()
+                uiListening()
                 if (reason != TurnReason.WAKE_WORD) return
                 val gen = ++followupGen
                 scope.launch {

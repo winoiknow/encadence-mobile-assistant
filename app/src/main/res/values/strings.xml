@@ -19,6 +19,7 @@
     <string name="btn_fix">Fix</string>
     <string name="btn_done">Done</string>
     <string name="assist_listening">Listening…</string>
+    <string name="turn_stop">■  Stop</string>
     <string name="wake_notif_title">Voice Assistant</string>
     <string name="wake_notif_text">Listening for the wake word</string>
     <string name="webhook_notif_title">Voice Assistant</string>

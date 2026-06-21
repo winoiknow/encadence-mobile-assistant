@@ -1,18 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Thin assist overlay shown on the assist trigger. Phase 2 replaces the static
-     label with live conversation state (listening / speaking / tool running). -->
+<!-- Assist-session content view: a centered modal card (status + waveform + Stop) over a dim
+     scrim. This window is what's on top during an assist-gesture turn, so the Stop button lives
+     here (the separate TYPE_APPLICATION_OVERLAY is used only for wake-word turns). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_gravity="bottom"
-    android:background="#CC101010"
-    android:padding="24dp">
+    android:layout_height="match_parent"
+    android:background="#B3000000"
+    android:clickable="true"
+    android:focusable="true">
 
-    <TextView
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:text="@string/assist_listening"
-        android:textColor="#FFFFFF"
-        android:textSize="18sp" />
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:background="@drawable/bg_turn_card"
+        android:padding="24dp">
+
+        <TextView
+            android:id="@+id/sessionStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/assist_listening"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp" />
+
+        <com.homelab.voiceassistant.ui.WaveformView
+            android:id="@+id/sessionWave"
+            android:layout_width="220dp"
+            android:layout_height="56dp"
+            android:layout_marginTop="14dp" />
+
+        <Button
+            android:id="@+id/sessionStop"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/bg_stop_button"
+            android:paddingLeft="28dp"
+            android:paddingRight="28dp"
+            android:text="@string/turn_stop"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp" />
+    </LinearLayout>
 </FrameLayout>
