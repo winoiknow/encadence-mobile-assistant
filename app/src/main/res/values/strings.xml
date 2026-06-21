@@ -71,4 +71,8 @@
     <string name="wake_imported">Custom model imported</string>
     <string name="wake_no_custom">No custom model imported yet</string>
     <string name="wake_custom_active">Custom model active</string>
+    <string name="wake_debounce_label">Debounce (consecutive frames): %d</string>
+    <string name="wake_debounce_hint">Higher rejects brief background spikes; slightly slower to fire.</string>
+    <string name="wake_refractory_label">Post-turn settle: %d ms</string>
+    <string name="wake_refractory_hint">Ignore the wake word for this long after a turn ends (prevents re-trigger loops).</string>
 </resources>

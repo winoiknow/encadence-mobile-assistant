@@ -73,6 +73,10 @@ class MainActivity : AppCompatActivity() {
         val url = findViewById<EditText>(R.id.wakeUrl)
         val threshold = findViewById<SeekBar>(R.id.threshold)
         val thresholdLabel = findViewById<TextView>(R.id.thresholdLabel)
+        val debounce = findViewById<SeekBar>(R.id.debounce)
+        val debounceLabel = findViewById<TextView>(R.id.debounceLabel)
+        val refractory = findViewById<SeekBar>(R.id.refractory)
+        val refractoryLabel = findViewById<TextView>(R.id.refractoryLabel)
 
         host.setText(server.host)
         model.setText(server.model)
@@ -96,6 +100,16 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
+
+        // Debounce: SeekBar 0..3 maps to 1..4 consecutive frames.
+        debounce.progress = (wake.triggerFrames - 1).coerceIn(0, debounce.max)
+        debounceLabel.text = getString(R.string.wake_debounce_label, debounce.progress + 1)
+        onSeek(debounce) { debounceLabel.text = getString(R.string.wake_debounce_label, it + 1) }
+
+        // Post-turn settle window in ms (0..3000).
+        refractory.progress = wake.refractoryMs.toInt().coerceIn(0, refractory.max)
+        refractoryLabel.text = getString(R.string.wake_refractory_label, refractory.progress)
+        onSeek(refractory) { refractoryLabel.text = getString(R.string.wake_refractory_label, it) }
         refreshWakeStatus()
 
         findViewById<Button>(R.id.importUrl).setOnClickListener {
@@ -139,6 +153,8 @@ class MainActivity : AppCompatActivity() {
                 WakeConfig.MODE_BUILTIN
             }
             wake.threshold = threshold.progress / 100f
+            wake.triggerFrames = debounce.progress + 1
+            wake.refractoryMs = refractory.progress.toLong()
             if (wake.enabled) WakeWordService.reload(this) else WakeWordService.stop(this)
             toast(getString(R.string.saved))
         }
@@ -290,6 +306,15 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun thresholdText(progress: Int) = "Detection threshold: %.2f".format(progress / 100f)
+
+    /** Attach a progress listener that just reports the current value (used for label updates). */
+    private fun onSeek(sb: SeekBar, onChange: (Int) -> Unit) {
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) = onChange(p)
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
+    }
 
     private fun webhookBaseUrl(): String = "http://${deviceIpv4() ?: "0.0.0.0"}:${webhook.port}"
 

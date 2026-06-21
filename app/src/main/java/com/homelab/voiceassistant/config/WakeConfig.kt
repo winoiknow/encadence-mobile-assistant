@@ -34,16 +34,36 @@ class WakeConfig(context: Context) {
         get() = prefs.getFloat(KEY_THRESHOLD, DEFAULT_THRESHOLD)
         set(v) = prefs.edit().putFloat(KEY_THRESHOLD, v).apply()
 
+    /**
+     * Consecutive 80 ms steps that must score ≥ [threshold] before a wake fires. >1 rejects
+     * single-frame spikes (TV/background transients) at a small latency cost (Phase 7 tuning).
+     */
+    var triggerFrames: Int
+        get() = prefs.getInt(KEY_TRIGGER_FRAMES, DEFAULT_TRIGGER_FRAMES)
+        set(v) = prefs.edit().putInt(KEY_TRIGGER_FRAMES, v).apply()
+
+    /**
+     * After a turn closes, suppress (and reset) wake detection for this long so trailing
+     * conversation/background audio can't immediately re-trigger a new wake — the false-wake loop.
+     */
+    var refractoryMs: Long
+        get() = prefs.getLong(KEY_REFRACTORY_MS, DEFAULT_REFRACTORY_MS)
+        set(v) = prefs.edit().putLong(KEY_REFRACTORY_MS, v).apply()
+
     companion object {
         const val MODE_BUILTIN = "builtin"
         const val MODE_CUSTOM = "custom"
         const val DEFAULT_BUILTIN = "hey_jarvis_v0.1"
         const val DEFAULT_THRESHOLD = 0.5f
+        const val DEFAULT_TRIGGER_FRAMES = 2
+        const val DEFAULT_REFRACTORY_MS = 1500L
         private const val PREFS = "wake_config"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_MODE = "mode"
         private const val KEY_BUILTIN = "builtin"
         private const val KEY_CUSTOM = "custom"
         private const val KEY_THRESHOLD = "threshold"
+        private const val KEY_TRIGGER_FRAMES = "trigger_frames"
+        private const val KEY_REFRACTORY_MS = "refractory_ms"
     }
 }

@@ -15,6 +15,7 @@ import com.homelab.voiceassistant.audio.AudioPlayer
 import com.homelab.voiceassistant.audio.Earcon
 import com.homelab.voiceassistant.audio.PcmUtil
 import com.homelab.voiceassistant.config.ServerConfig
+import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.ui.TurnOverlay
 import com.homelab.voiceassistant.ui.WaveformView
 import com.homelab.voiceassistant.wake.MicArbiter
@@ -58,6 +59,8 @@ object ConversationController {
     @Volatile private var speaking = false
     /** Waveform hosted by the assist session's own window (set while an assist turn is shown). */
     @Volatile private var sessionWave: WaveformView? = null
+    /** Post-turn wake-suppression window (read from WakeConfig at turn start). */
+    @Volatile private var refractoryMs = WakeConfig.DEFAULT_REFRACTORY_MS
     private var reason: TurnReason = TurnReason.ASSIST_GESTURE
 
     /**
@@ -95,6 +98,7 @@ object ConversationController {
         }
 
         Log.i(TAG, "startTurn(reason=$reason)")
+        refractoryMs = WakeConfig(context).refractoryMs // settle window applied at endTurn
         Earcon.ensureLoaded(context) // preload so the chime is ready when the mic goes hot
         active = true
         speaking = false
@@ -228,7 +232,8 @@ object ConversationController {
         runCatching { player?.stop() }; player = null
         runCatching { TurnOverlay.hide() }
         runCatching { restoreAudioRoute() }
-        MicArbiter.endExclusive() // always release — even if a step above threw
+        // Release the mic but hold off wake detection for the settle window (anti false-wake loop).
+        MicArbiter.endExclusive(refractoryMs)
     }
 
     /** Spoken closers that end a turn immediately (matched case-insensitively in the transcript). */

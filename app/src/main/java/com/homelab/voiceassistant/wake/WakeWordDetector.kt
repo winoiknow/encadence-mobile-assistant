@@ -9,6 +9,9 @@ interface WakeWordDetector {
     /** Feed [len] samples of 16 kHz mono PCM16. May fire [onWake] synchronously on detection. */
     fun accept(samples: ShortArray, len: Int)
 
+    /** Drop all streaming state (buffers, running counts). Used at the post-turn settle window. */
+    fun reset()
+
     /** Release native resources. */
     fun close()
 }

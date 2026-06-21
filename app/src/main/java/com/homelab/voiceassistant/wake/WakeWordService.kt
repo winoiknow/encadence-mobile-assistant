@@ -81,6 +81,7 @@ class WakeWordService : Service() {
             embeddingModel = store.embeddingModel(),
             classifierModel = store.classifierModel(config),
             threshold = config.threshold,
+            triggerFrames = config.triggerFrames, // consecutive-frame debounce (Phase 7)
             onWake = { onWakeDetected() },
         )
     }
@@ -114,6 +115,7 @@ class WakeWordService : Service() {
         )
         val frame = ShortArray(captureRate / 25) // ~40 ms
         var record: AudioRecord? = null
+        var wasSettling = false
 
         fun release() {
             record?.let { runCatching { it.stop() }; it.release() }
@@ -141,8 +143,18 @@ class WakeWordService : Service() {
             }
             val n = record!!.read(frame, 0, frame.size)
             if (n > 0) {
-                val pcm16 = resampler.process(frame, n)
-                detector?.accept(pcm16, pcm16.size)
+                val pcm16 = resampler.process(frame, n) // keep resampler state continuous
+                if (MicArbiter.inRefractory()) {
+                    // Post-turn settle: discard audio and keep the detector clean so trailing
+                    // conversation/background can't immediately re-trigger a wake.
+                    if (!wasSettling) {
+                        detector?.reset(); wasSettling = true
+                        Log.i(TAG, "post-turn settle — wake suppressed")
+                    }
+                } else {
+                    if (wasSettling) { wasSettling = false; Log.i(TAG, "wake re-armed") }
+                    detector?.accept(pcm16, pcm16.size)
+                }
             }
         }
         release()

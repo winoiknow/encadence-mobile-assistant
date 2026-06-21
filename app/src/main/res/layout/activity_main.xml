@@ -173,6 +173,20 @@
         <SeekBar android:id="@+id/threshold" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:max="100" />
 
+        <TextView android:id="@+id/debounceLabel" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:paddingTop="12dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/wake_debounce_hint" android:textSize="12sp" />
+        <SeekBar android:id="@+id/debounce" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:max="3" />
+
+        <TextView android:id="@+id/refractoryLabel" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:paddingTop="12dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/wake_refractory_hint" android:textSize="12sp" />
+        <SeekBar android:id="@+id/refractory" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:max="3000" />
+
         <!-- Device tools (webhooks) -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/tools_section" android:textSize="22sp" android:textStyle="bold"

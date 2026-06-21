@@ -450,6 +450,20 @@ the LLM from ambient sound. Fixed before tuning:
 - *Follow-up:* consider making the closer phrase(s) user-configurable and shortening or adapting
   the follow-up window under sustained ambient noise.
 
+### False-accept hardening (DONE — first tuning pass)
+
+Three knobs now reduce false wakes and the re-trigger loop, all on-device tunable in Settings:
+- **Consecutive-frame debounce** (`WakeConfig.triggerFrames`, default 2): the score must clear the
+  threshold for N consecutive 80 ms steps before firing (`OpenWakeWordDetector`), rejecting
+  single-frame transients (TV/clatter) at a small latency cost.
+- **Post-turn refractory/settle** (`WakeConfig.refractoryMs`, default 1500 ms): on `endTurn` the
+  `MicArbiter` records a settle deadline; the wake loop reacquires the mic but **discards audio and
+  resets the detector** until it passes, so trailing conversation/background can't immediately
+  re-trigger. Verified live: `endTurn → post-turn settle — wake suppressed → wake re-armed (~1.5 s)`.
+- **Detection threshold** slider (existing) — the primary sensitivity lever.
+
+Remaining: empirical threshold/debounce sweep with documented numbers, and the pre-roll buffer.
+
 ### Scope / tasks
 - Train or refine the custom keyword model; evaluate against built-in baselines.
 - Sweep the detection score threshold; measure false-accept (random speech / TV / silence) vs.

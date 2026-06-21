@@ -23,6 +23,8 @@ class OpenWakeWordDetector(
     embeddingModel: ByteArray,
     classifierModel: ByteArray,
     private val threshold: Float,
+    /** Consecutive steps ≥ threshold required to fire (debounce against single-frame spikes). */
+    private val triggerFrames: Int = 1,
     private val onWake: () -> Unit,
 ) : WakeWordDetector {
 
@@ -115,14 +117,21 @@ class OpenWakeWordDetector(
             val score = runClassifier()
             if (score > 0.1f) Log.i(TAG, "score=%.3f".format(score)) // diagnostic (Phase 7 tuning)
             if (score >= threshold) {
-                Log.i(TAG, "WAKE (score=%.3f >= %.2f)".format(score, threshold))
-                reset()
-                onWake()
+                aboveCount++
+                if (aboveCount >= triggerFrames) {
+                    Log.i(TAG, "WAKE (score=%.3f >= %.2f, %d/%d frames)"
+                        .format(score, threshold, aboveCount, triggerFrames))
+                    reset()
+                    onWake()
+                }
+            } else {
+                aboveCount = 0 // streak broken — debounce resets
             }
         }
     }
 
     private var melFramesSinceLastEmb = 0
+    private var aboveCount = 0
 
     private fun runMel(audio: FloatArray): List<FloatArray> {
         val tensor = OnnxTensor.createTensor(
@@ -221,12 +230,13 @@ class OpenWakeWordDetector(
         }
     }
 
-    private fun reset() {
+    override fun reset() {
         melBuffer.clear()
         embBuffer.clear()
         melFramesSinceLastEmb = 0
         contextFilled = false
         carryLen = 0
+        aboveCount = 0
     }
 
     override fun close() {
