@@ -16,6 +16,8 @@ import com.homelab.voiceassistant.audio.Earcon
 import com.homelab.voiceassistant.audio.PcmUtil
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
+import com.homelab.voiceassistant.config.WebhookConfig
+import com.homelab.voiceassistant.tools.WebhookEndpoint
 import com.homelab.voiceassistant.ui.TurnOverlay
 import com.homelab.voiceassistant.ui.WaveformView
 import com.homelab.voiceassistant.wake.MicArbiter
@@ -146,9 +148,10 @@ object ConversationController {
             }
 
             override fun onSessionReady() {
-                // Layer the user's standing context on top of the server-side persona before any
-                // audio. Re-sent on every (re)connect since each socket gets a fresh server session.
-                client?.sendUserContext(serverConfig.instructions)
+                // Layer the user's standing context + this device's current webhook endpoint on top
+                // of the server-side persona before any audio. Re-sent on every (re)connect, so a
+                // mid-session roam (LAN <-> VPN) re-advertises the now-reachable address.
+                client?.sendUserContext(buildTurnContext(context, serverConfig.instructions))
                 // Capture has been buffering since startTurn; flush the pre-roll and stream live.
                 // Idempotent, so a backoff reconnect (onSessionReady again) is harmless.
                 capture?.goLive()
@@ -236,6 +239,22 @@ object ConversationController {
         runCatching { restoreAudioRoute() }
         // Release the mic but hold off wake detection for the settle window (anti false-wake loop).
         MicArbiter.endExclusive(refractoryMs)
+    }
+
+    /**
+     * Compose the per-turn context: the user's standing instructions plus — when device tools are
+     * enabled — this device's currently-reachable webhook endpoint and token, so Hermes can call
+     * back regardless of which network (LAN / VPN) the phone is on. The endpoint is resolved live
+     * (VPN-aware) every turn, so roaming is handled. Token is included per the homelab choice.
+     */
+    private fun buildTurnContext(context: Context, instructions: String): String {
+        val wh = WebhookConfig(context)
+        if (!wh.enabled) return instructions
+        val base = WebhookEndpoint.baseUrl(context, wh.port) ?: return instructions
+        val device = "Phone device-tools endpoint for this session: $base " +
+            "(POST /tool/{lookup_contact|place_call|send_sms|music_control|navigate}, " +
+            "header 'Authorization: Bearer ${wh.token}')."
+        return if (instructions.isBlank()) device else "$instructions\n\n$device"
     }
 
     /** Spoken closers that end a turn immediately (matched case-insensitively in the transcript). */

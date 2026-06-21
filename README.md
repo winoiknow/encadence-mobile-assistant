@@ -38,6 +38,12 @@ token, `lookup_contact`, `music_control`). The Hermes-side skill that calls thes
 remaining integration (user-owned; build against [DEVICE_TOOLS.md](DEVICE_TOOLS.md)). Next: Phase 5
 (hardening).
 
+**Roaming-aware endpoint:** because a phone is only inbound-reachable over a routable overlay, the
+app resolves its webhook address **VPN-aware** (`WebhookEndpoint`): the WireGuard overlay IP when
+away (`via VPN`), the LAN IP at home (`via LAN`). It shows this in Settings (refreshing on network
+change) and **injects the current base URL + token into the session context each turn**, so Hermes
+always calls back the right device at its current address — multi-device safe.
+
 **Phase 5 (in progress) — AEC / turn-taking + UX visibility: done.** The realtime turn is now a
 full-duplex VoIP path: capture on `VOICE_COMMUNICATION` with
 `AcousticEchoCanceler`/`NoiseSuppressor`/`AGC`, playback on the `VOICE_COMMUNICATION` usage (the AEC

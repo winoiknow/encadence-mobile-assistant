@@ -7,18 +7,29 @@ skill against; the Android side implements exactly these endpoints.
 
 ## Connection
 
-- **Base URL:** `http://<phone-lan-ip>:<port>` — default port **8767**. The app shows its current
-  IP:port in Settings. (Phone and Hermes/s2s are on the same LAN — `realtime.anteon.group`
-  resolves to `192.168.1.24`.)
-- **Transport:** plain HTTP on the LAN. The bearer token is the security boundary; treat the LAN
-  as semi-trusted. (TLS with a device cert is a later hardening option.)
+- **Base URL:** `http://<phone-ip>:<port>` — default port **8767**. **The phone advertises its own
+  current base URL + token in the session context at the start of every turn** (see "Dynamic
+  endpoint" below), so the Hermes skill should read them from the session rather than hard-coding.
+  The app also shows the current value in Settings.
+- **Dynamic, roaming-aware endpoint:** the reachable IP changes with the network, so the app
+  resolves it **VPN-aware** each turn (`WebhookEndpoint`):
+  - On a **WireGuard/VPN** tunnel (away from home) → the **VPN overlay IP** (reachable from Hermes
+    across cell / foreign Wi-Fi), shown as `(via VPN)`.
+  - On **home Wi-Fi**, no VPN → the **site-local LAN IP**, shown as `(via LAN)`.
+  The phone is only inbound-reachable over a routable overlay (cell/foreign Wi-Fi are NAT'd), so
+  in the field the VPN path is what makes webhooks work.
+- **Transport:** plain HTTP. Off-LAN this rides inside the WireGuard tunnel (already
+  authenticated + encrypted), so the token over the tunnel is the security boundary. (App-level TLS
+  with a device cert remains a later hardening option.)
 - **Auth:** every request must carry `Authorization: Bearer <device-token>`. The token is generated
-  on-device and shown in Settings — copy it into the Hermes skill config. Missing/zero/wrong token
-  → `401`.
+  on-device, shown in Settings, and (per the current homelab choice) **injected into the session
+  context alongside the base URL** so Hermes can call back without separate config. Missing/wrong
+  token → `401`.
 - **Content type:** request and response bodies are JSON (`application/json`).
-- **Session targeting:** Hermes should call these webhooks **only when the session is from the
-  phone** (the phone identifies itself to Hermes out of band — e.g. a per-device marker in the
-  realtime connection / system prompt). The token also scopes calls to the right device.
+- **Session targeting (multi-device):** each phone injects *its own* current endpoint + token at
+  turn start, so Hermes always calls back the right device at its current address — multiple
+  devices/users work without per-device hard-coding. Injected line shape:
+  `Phone device-tools endpoint for this session: http://<ip>:8767 (POST /tool/{...}, header 'Authorization: Bearer <token>')`.
 
 ## Common responses
 

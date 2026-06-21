@@ -7,14 +7,14 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioButton
@@ -29,6 +29,7 @@ import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
+import com.homelab.voiceassistant.tools.WebhookEndpoint
 import com.homelab.voiceassistant.tools.WebhookService
 import com.homelab.voiceassistant.wake.WakeModelStore
 import com.homelab.voiceassistant.wake.WakeWordService
@@ -45,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private val wake by lazy { WakeConfig(this) }
     private val store by lazy { WakeModelStore(this) }
     private val webhook by lazy { WebhookConfig(this) }
+    private var netCallback: ConnectivityManager.NetworkCallback? = null
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importCustom { store.importFromUri(uri, displayName(uri)) }
@@ -123,9 +125,9 @@ class MainActivity : AppCompatActivity() {
 
         // Device tools (webhooks)
         val toolsEnabled = findViewById<Switch>(R.id.toolsEnabled)
-        val toolsUrl = findViewById<TextView>(R.id.toolsUrl)
         val toolsToken = findViewById<TextView>(R.id.toolsToken)
-        toolsUrl.text = webhookBaseUrl()
+        refreshToolsUrl()
+        watchNetworkChanges()  // re-resolve the reachable address as the phone roams (LAN <-> VPN)
         toolsToken.text = webhook.token
         toolsEnabled.isChecked = webhook.enabled
         toolsEnabled.setOnCheckedChangeListener { _, checked ->
@@ -164,6 +166,15 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         // Permissions/roles may have changed in a system screen we launched — re-reflect them.
         refreshSetup()
+        refreshToolsUrl()
+    }
+
+    override fun onDestroy() {
+        netCallback?.let { cb ->
+            runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+        }
+        netCallback = null
+        super.onDestroy()
     }
 
     // ---- Setup & permissions checklist (Phase 6) ----
@@ -316,17 +327,28 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun webhookBaseUrl(): String = "http://${deviceIpv4() ?: "0.0.0.0"}:${webhook.port}"
+    /** Show the VPN-aware webhook base URL Hermes should target, with which path is active. */
+    private fun refreshToolsUrl() {
+        val view = findViewById<TextView?>(R.id.toolsUrl) ?: return
+        val addr = WebhookEndpoint.resolve(this)
+        view.text = if (addr == null) {
+            "No reachable address (connect Wi-Fi or VPN)"
+        } else {
+            val via = if (addr.viaVpn) "via VPN" else "via LAN"
+            "http://${addr.ip}:${webhook.port}  ($via)"
+        }
+    }
 
-    /** First site-local IPv4 (the LAN address Hermes should target). */
-    private fun deviceIpv4(): String? =
-        runCatching {
-            NetworkInterface.getNetworkInterfaces().toList()
-                .filter { it.isUp && !it.isLoopback }
-                .flatMap { it.inetAddresses.toList() }
-                .filterIsInstance<Inet4Address>()
-                .firstOrNull { it.isSiteLocalAddress }?.hostAddress
-        }.getOrNull()
+    /** Refresh the displayed address when connectivity changes (roaming between LAN and VPN). */
+    private fun watchNetworkChanges() {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = runOnUiThread { refreshToolsUrl() }
+            override fun onLost(network: Network) = runOnUiThread { refreshToolsUrl() }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(cb) }
+            .onSuccess { netCallback = cb }
+    }
 
     private fun copyToClipboard(label: String, text: String) {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
