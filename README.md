@@ -84,8 +84,13 @@ content view** for assist-gesture turns (that session window greys the screen an
 overlay, so the Stop button must live in it — fixing an observed "can't tap stop"). A spoken
 **"goodbye"** closer (matched from the server's `input_audio_transcription.completed`) ends the turn
 immediately and recycles the socket instead of leaving the mic hot through the 6 s follow-up window.
-Wake-word accuracy/latency tuning (threshold sweep, pre-roll ring buffer) is the remaining Phase 7
-work.
+
+False-accept hardening: a **consecutive-frame debounce** (reject single-frame spikes) and a
+**post-turn refractory/settle** window (discard + reset detection briefly after a turn so trailing
+audio can't re-trigger), both tunable in Settings alongside the threshold. A **pre-roll buffer**
+captures from turn start and flushes the connect-gap audio on `session.created`, so one-breath
+openings ("Hey Jarvis, what's the weather") aren't clipped. Remaining Phase 7: an empirical
+threshold/debounce sweep with documented numbers.
 
 **Observed s2s event dialect** (pinned during Phase 2; the client is tolerant but for reference):
 the server emits `session.created` (no `session.updated`), `input_audio_buffer.speech_started/stopped`,

@@ -126,6 +126,18 @@ object ConversationController {
         val pl = AudioPlayer().also { it.start() }
         player = pl
 
+        // Start capturing immediately and buffer until the socket is ready (pre-roll), so words
+        // spoken right after the wake word during the connect gap aren't clipped. The mic is hot
+        // now, so cue the user audibly/visually here rather than waiting for session.created.
+        Earcon.playAcknowledge(context)
+        uiListening()
+        val cap = AudioCapture(onPcm = { bytes ->
+            client?.sendAudioAppend(Base64.encodeToString(bytes, Base64.NO_WRAP))
+            if (!speaking) uiLevel(PcmUtil.rms(bytes)) // green: hearing the user
+        })
+        capture = cap
+        cap.start(scope)
+
         val callbacks = object : RealtimeClient.Callbacks {
             override fun onConnected() {
                 // This speech2speech server auto-configures the session on connect (it owns the
@@ -137,19 +149,9 @@ object ConversationController {
                 // Layer the user's standing context on top of the server-side persona before any
                 // audio. Re-sent on every (re)connect since each socket gets a fresh server session.
                 client?.sendUserContext(serverConfig.instructions)
-                // Open the mic only once the server has accepted the session, so a rejected
-                // connection (e.g. session_limit_reached) never lights up the mic. On a backoff
-                // reconnect capture is already running, so the chime/overlay/capture below are
-                // first-session only.
-                if (capture != null) return
-                Earcon.playAcknowledge(context) // audible "listening now" cue as the mic goes hot
-                uiListening()
-                val cap = AudioCapture(onPcm = { bytes ->
-                    client?.sendAudioAppend(Base64.encodeToString(bytes, Base64.NO_WRAP))
-                    if (!speaking) uiLevel(PcmUtil.rms(bytes)) // green: hearing the user
-                })
-                capture = cap
-                cap.start(scope)
+                // Capture has been buffering since startTurn; flush the pre-roll and stream live.
+                // Idempotent, so a backoff reconnect (onSessionReady again) is harmless.
+                capture?.goLive()
             }
 
             override fun onAudioDelta(pcm24: ByteArray) {

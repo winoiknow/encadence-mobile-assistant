@@ -462,7 +462,18 @@ Three knobs now reduce false wakes and the re-trigger loop, all on-device tunabl
   re-trigger. Verified live: `endTurn → post-turn settle — wake suppressed → wake re-armed (~1.5 s)`.
 - **Detection threshold** slider (existing) — the primary sensitivity lever.
 
-Remaining: empirical threshold/debounce sweep with documented numbers, and the pre-roll buffer.
+**Pre-roll / connect-gap buffer (DONE).** Capture now starts at turn start and **buffers locally
+until the socket is ready** (`AudioCapture` ring, capped at 6 s), then flushes the buffer in order
+on `session.created` before streaming live (`goLive`). This covers the socket-connect gap so words
+spoken right after the wake word in one breath ("Hey Jarvis, what's the weather") aren't clipped.
+Verified live: `capture started (buffering) → session.created → going live — flushed N bytes`. The
+acknowledge chime + "listening" cue moved to turn start (mic is hot/buffering then; AEC cancels the
+chime from the buffer). Trade-off: the mic now lights at turn start rather than at `session.created`
+— fine for a user-initiated turn. *Residual:* the ~mic-handoff latency between the wake firing and
+capture acquiring the mic (~0.5–0.7 s, while the wake loop releases) is still uncaptured; covering
+it would require the wake loop to buffer and hand off — a follow-up if one-breath openings still clip.
+
+Remaining: empirical threshold/debounce sweep with documented numbers.
 
 ### Scope / tasks
 - Train or refine the custom keyword model; evaluate against built-in baselines.

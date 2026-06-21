@@ -12,6 +12,7 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -19,16 +20,32 @@ import kotlinx.coroutines.launch
  * Captures mic audio at 48 kHz mono PCM16 (the Pixel/Android native rate), downsamples
  * to [outRate] via [AudioResampler], and delivers little-endian PCM16 frames through
  * [onPcm]. The caller must hold RECORD_AUDIO before [start].
+ *
+ * **Pre-roll / gap buffering (Phase 7):** capture starts immediately at turn start, but until
+ * [goLive] is called the frames are held in a bounded ring buffer instead of being sent. This
+ * covers the socket-connect gap after a wake — words spoken right after "Hey Jarvis, …" are
+ * buffered and flushed in order once the session is ready, so opening words aren't clipped.
  */
 class AudioCapture(
     private val captureRate: Int = 48_000,
     private val outRate: Int = 24_000,
+    private val maxPreRollMs: Int = 6_000,
     private val onPcm: (ByteArray) -> Unit,
 ) {
     private val factor = captureRate / outRate
     private val resampler = AudioResampler(factor)
     @Volatile private var running = false
     private var job: Job? = null
+
+    // Pre-roll ring buffer: frames captured before the socket is ready, capped by bytes.
+    private val preRoll = ArrayDeque<ByteArray>()
+    private var preRollBytes = 0
+    private val maxPreRollBytes = outRate * 2 * maxPreRollMs / 1000
+    @Volatile private var goLiveRequested = false
+    private var live = false
+
+    /** Flush the buffered pre-roll to [onPcm] (in order) and stream live from here on. */
+    fun goLive() { goLiveRequested = true }
 
     @SuppressLint("MissingPermission") // permission checked by caller (ConversationController)
     fun start(scope: CoroutineScope) {
@@ -41,29 +58,55 @@ class AudioCapture(
             // VOICE_COMMUNICATION engages the platform's full-duplex voice path (echo reference
             // = the voice-comm playback), so the assistant's own audio is cancelled before it
             // reaches the server's VAD — the fix for phantom barge-in / turns not auto-closing.
-            val rec = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                captureRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(minBuf, captureRate / 5 * 2), // ~200 ms buffer
-            )
-            if (rec.state != AudioRecord.STATE_INITIALIZED) {
-                Log.e(TAG, "AudioRecord failed to initialize")
-                rec.release()
-                running = false
-                return@launch
+            // Retry init briefly: at turn start the wake-word loop is still releasing the mic, so
+            // the first AudioRecord may fail to initialize until the handoff completes.
+            var rec: AudioRecord? = null
+            var attempts = 0
+            while (running && isActive) {
+                val candidate = AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                    captureRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                    maxOf(minBuf, captureRate / 5 * 2), // ~200 ms buffer
+                )
+                if (candidate.state == AudioRecord.STATE_INITIALIZED) { rec = candidate; break }
+                candidate.release()
+                if (++attempts > MAX_INIT_ATTEMPTS) {
+                    Log.e(TAG, "AudioRecord failed to initialize after $attempts attempts")
+                    running = false
+                    return@launch
+                }
+                delay(50) // give the wake-word loop a moment to release the mic
             }
-            val effects = enableVoiceEffects(rec.audioSessionId)
+            val record = rec ?: run { running = false; return@launch }
+            val effects = enableVoiceEffects(record.audioSessionId)
             val frame = ShortArray(captureRate / 25) // ~40 ms frames
             try {
-                rec.startRecording()
-                Log.i(TAG, "capture started: ${captureRate}Hz -> ${outRate}Hz (factor $factor)")
+                record.startRecording()
+                Log.i(TAG, "capture started: ${captureRate}Hz -> ${outRate}Hz (buffering pre-roll)")
                 while (running && isActive) {
-                    val n = rec.read(frame, 0, frame.size)
-                    if (n > 0) onPcm(PcmUtil.shortsToLeBytes(resampler.process(frame, n)))
+                    val n = record.read(frame, 0, frame.size)
+                    if (n <= 0) continue
+                    val bytes = PcmUtil.shortsToLeBytes(resampler.process(frame, n))
+                    if (goLiveRequested && !live) {
+                        val held = preRollBytes
+                        while (preRoll.isNotEmpty()) onPcm(preRoll.removeFirst())
+                        preRollBytes = 0
+                        live = true
+                        Log.i(TAG, "going live — flushed ${held} bytes of pre-roll")
+                    }
+                    if (live) {
+                        onPcm(bytes)
+                    } else {
+                        preRoll.addLast(bytes)
+                        preRollBytes += bytes.size
+                        while (preRollBytes > maxPreRollBytes && preRoll.isNotEmpty()) {
+                            preRollBytes -= preRoll.removeFirst().size // drop oldest past the cap
+                        }
+                    }
                 }
             } finally {
-                runCatching { rec.stop() }
-                rec.release()
+                runCatching { record.stop() }
+                record.release()
                 effects.forEach { runCatching { it.release() } }
                 Log.i(TAG, "capture stopped")
             }
@@ -94,5 +137,8 @@ class AudioCapture(
         job = null
     }
 
-    private companion object { const val TAG = "AudioCapture" }
+    private companion object {
+        const val TAG = "AudioCapture"
+        const val MAX_INIT_ATTEMPTS = 12 // ~600 ms of retries while the wake loop releases the mic
+    }
 }
