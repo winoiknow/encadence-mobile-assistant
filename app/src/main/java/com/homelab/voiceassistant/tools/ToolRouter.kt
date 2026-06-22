@@ -11,6 +11,8 @@ import android.telephony.SmsManager
 import android.util.Log
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import com.homelab.voiceassistant.config.WebhookConfig
+import com.homelab.voiceassistant.ui.ActionConfirm
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -64,11 +66,14 @@ class ToolRouter(private val appContext: Context) {
 
     private fun placeCall(args: JsonObject): JsonObject {
         if (!granted(Manifest.permission.CALL_PHONE)) return err("CALL_PHONE not granted")
+        val name = args.str("name")
         var number = args.str("number")
         if (number.isNullOrBlank()) {
-            val name = args.str("name") ?: return err("provide 'number' or 'name'")
-            number = firstNumberFor(name) ?: return err("no contact match for '$name'")
+            val n = name ?: return err("provide 'number' or 'name'")
+            number = firstNumberFor(n) ?: return err("no contact match for '$n'")
         }
+        // Cancel-window: dial immediately but give the user a few seconds to abort by hand.
+        if (!confirm("Calling ${name ?: number}…")) return err("cancelled by user")
         appContext.startActivity(
             Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -80,10 +85,15 @@ class ToolRouter(private val appContext: Context) {
         if (!granted(Manifest.permission.SEND_SMS)) return err("SEND_SMS not granted")
         val to = args.str("to") ?: return err("missing 'to'")
         val body = args.str("body") ?: return err("missing 'body'")
+        if (!confirm("Texting $to…")) return err("cancelled by user")
         val sms = appContext.getSystemService(SmsManager::class.java)
         sms.sendTextMessage(to, null, body, null, null)
         return buildJsonObject { put("ok", true) }
     }
+
+    /** Show the cancel-window for a destructive action; true = proceed, false = user cancelled. */
+    private fun confirm(message: String): Boolean =
+        ActionConfirm.await(appContext, message, WebhookConfig(appContext).confirmDestructiveMs)
 
     private fun musicControl(args: JsonObject): JsonObject {
         val keyCode = when (args.str("action")) {

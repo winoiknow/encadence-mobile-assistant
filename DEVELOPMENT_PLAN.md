@@ -449,6 +449,12 @@ the LLM from ambient sound. Fixed before tuning:
   Transcript plumbing verified live (transcripts logged); the socket recycles on the next wake.
 - *Follow-up:* consider making the closer phrase(s) user-configurable and shortening or adapting
   the follow-up window under sustained ambient noise.
+- **Destructive-action cancel window (DONE):** `place_call`/`send_sms` fire immediately but pop a
+  brief modal countdown ("Calling Mom… ✕ Cancel", `ui/ActionConfirm`, default 3 s via
+  `WebhookConfig.confirmDestructiveMs`) and proceed unless cancelled — so the agent can dial without
+  a verbal confirmation round trip (which cost a full second cold session). Cancelling returns
+  `{ok:false, error:"cancelled by user"}` and does not place the call/SMS. Verified on-device via a
+  USB-forwarded webhook: overlay renders, blocks the call, and Cancel aborts cleanly.
 
 ### False-accept hardening (DONE — first tuning pass)
 

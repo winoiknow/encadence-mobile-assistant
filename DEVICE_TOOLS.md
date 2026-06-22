@@ -96,5 +96,11 @@ Returns 0+ matches so Hermes can disambiguate verbally before calling.
 - Define one tool per endpoint above with the same JSON argument shape; on a tool call, POST to the
   device base URL + path with the bearer token and the arguments as the JSON body, then feed the
   JSON response back to the model so it can confirm the result to the user verbally.
-- Destructive actions (`place_call`, `send_sms`) should be confirmed with the user **before** the
-  webhook is called (the model asks "Call Mom?" → user confirms → tool call).
+- Destructive actions (`place_call`, `send_sms`) **no longer need a verbal confirmation round trip.**
+  The device shows a brief on-screen **cancel window** ("Calling Mom… ✕ Cancel", default 3 s,
+  `WebhookConfig.confirmDestructiveMs`) and proceeds unless the user cancels — so the model can just
+  call the tool directly. If cancelled, the webhook returns `{ "ok": false, "error": "cancelled by
+  user" }` (the call/SMS is **not** sent), which the model can speak. Set the window to `0` to disable.
+- `place_call` resolves a contact `name` itself (it returns the first match), so a single
+  `place_call({"name":"Mom"})` is enough — only use `lookup_contact` first when you need to
+  disambiguate multiple matches or speak the candidates.

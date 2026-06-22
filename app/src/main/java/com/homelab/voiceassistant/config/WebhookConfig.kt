@@ -19,6 +19,15 @@ class WebhookConfig(context: Context) {
         get() = prefs.getInt(KEY_PORT, DEFAULT_PORT)
         set(v) = prefs.edit().putInt(KEY_PORT, v).apply()
 
+    /**
+     * Cancel-window (ms) shown before a destructive device action (place_call / send_sms) actually
+     * runs, so the user can abort by hand — lets the agent dial immediately without a verbal
+     * confirmation. 0 disables the window (dial with no gate).
+     */
+    var confirmDestructiveMs: Long
+        get() = prefs.getLong(KEY_CONFIRM_MS, DEFAULT_CONFIRM_MS)
+        set(v) = prefs.edit().putLong(KEY_CONFIRM_MS, v).apply()
+
     /** Bearer token; generated and persisted on first read. */
     val token: String
         get() = prefs.getString(KEY_TOKEN, null) ?: generateToken().also {
@@ -36,9 +45,11 @@ class WebhookConfig(context: Context) {
 
     companion object {
         const val DEFAULT_PORT = 8767
+        const val DEFAULT_CONFIRM_MS = 3000L
         private const val PREFS = "webhook_config"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_PORT = "port"
         private const val KEY_TOKEN = "token"
+        private const val KEY_CONFIRM_MS = "confirm_destructive_ms"
     }
 }
