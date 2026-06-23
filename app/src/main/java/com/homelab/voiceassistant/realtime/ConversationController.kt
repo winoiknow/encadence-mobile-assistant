@@ -3,10 +3,13 @@ package com.homelab.voiceassistant.realtime
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
@@ -57,10 +60,28 @@ object ConversationController {
     /** How often the watchdog checks idle/runaway conditions. */
     private const val WATCHDOG_TICK_MS = 2_000L
 
+    /**
+     * Preferred communication-route devices, best first. External headsets (which carry their own
+     * mic) win over the phone's own transducers; among built-ins the loudspeaker beats the earpiece
+     * so the assistant is heard hands-free. The first connected type wins.
+     */
+    private val COMM_DEVICE_PRIORITY = intArrayOf(
+        AudioDeviceInfo.TYPE_BLE_HEADSET,
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_BLE_SPEAKER,
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_USB_DEVICE,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+    )
+
     private var client: RealtimeClient? = null
     private var capture: AudioCapture? = null
     private var player: AudioPlayer? = null
     private var audioManager: AudioManager? = null
+    private var deviceCallback: AudioDeviceCallback? = null
     @Volatile private var active = false
     @Volatile private var turnId = 0
     @Volatile private var followupGen = 0
@@ -128,7 +149,7 @@ object ConversationController {
         // state so the wake-word loop recovers — never leave the arbiter latched.
         try {
         MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
-        routeToSpeaker(context)     // voice-comm path (for AEC) but output to the loudspeaker
+        routeAudio(context)         // voice-comm path (for AEC); follows the active output device
         // Wake turns have no other UI, so show the modal overlay. Assist turns draw the same
         // card in their own (on-top) session window — see AssistantSession.
         if (reason == TurnReason.WAKE_WORD) TurnOverlay.show(context) { endTurn() }
@@ -303,28 +324,70 @@ object ConversationController {
     }
 
     /**
-     * Communication mode keeps the platform AEC engaged, but its default route is the earpiece.
-     * Explicitly select the built-in loudspeaker so the assistant is heard hands-free.
+     * Communication mode keeps the platform AEC engaged. In this mode [setCommunicationDevice]
+     * picks BOTH the mic input and the audio output for the route, so selecting the right device
+     * handles capture and playback together. We follow whatever device is actually connected:
+     * a Bluetooth / wired / USB headset when present, otherwise the built-in loudspeaker (so the
+     * assistant is heard hands-free rather than on the earpiece, which is the platform default).
+     *
+     * A device callback re-runs the selection if something is plugged/unplugged mid-turn, so the
+     * route follows the user moving on/off their headset without dropping the conversation.
      */
-    private fun routeToSpeaker(context: Context) {
+    private fun routeAudio(context: Context) {
         val am = context.getSystemService(AudioManager::class.java)
         audioManager = am
         am.mode = AudioManager.MODE_IN_COMMUNICATION
-        val speaker = am.availableCommunicationDevices
-            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-        if (speaker != null) {
-            Log.i(TAG, "route to built-in speaker: ${am.setCommunicationDevice(speaker)}")
-        } else {
-            Log.w(TAG, "no built-in speaker communication device found")
+        selectBestRoute(am)
+
+        // Re-evaluate when devices come and go during the turn (BT headset connect/disconnect, etc.).
+        val cb = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) = selectBestRoute(am)
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = selectBestRoute(am)
         }
+        deviceCallback = cb
+        am.registerAudioDeviceCallback(cb, Handler(Looper.getMainLooper()))
+    }
+
+    /** Choose the highest-priority connected communication device and route to it (mic + output). */
+    private fun selectBestRoute(am: AudioManager) {
+        val devices = am.availableCommunicationDevices
+        var best: AudioDeviceInfo? = null
+        for (type in COMM_DEVICE_PRIORITY) {
+            best = devices.firstOrNull { it.type == type }
+            if (best != null) break
+        }
+        if (best == null) best = devices.firstOrNull()
+        if (best == null) {
+            Log.w(TAG, "no communication device available to route to")
+            return
+        }
+        if (am.communicationDevice?.id == best.id) return // already on the best route
+        val ok = runCatching { am.setCommunicationDevice(best) }.getOrDefault(false)
+        Log.i(TAG, "route audio -> ${deviceTypeName(best.type)} (ok=$ok)")
     }
 
     private fun restoreAudioRoute() {
         audioManager?.let { am ->
+            deviceCallback?.let { runCatching { am.unregisterAudioDeviceCallback(it) } }
             runCatching { am.clearCommunicationDevice() }
             am.mode = AudioManager.MODE_NORMAL
         }
+        deviceCallback = null
         audioManager = null
+    }
+
+    private fun deviceTypeName(type: Int): String = when (type) {
+        AudioDeviceInfo.TYPE_BLE_HEADSET -> "BLE headset"
+        AudioDeviceInfo.TYPE_BLE_SPEAKER -> "BLE speaker"
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth"
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth A2DP"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wired headset"
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "wired headphones"
+        AudioDeviceInfo.TYPE_USB_HEADSET -> "USB headset"
+        AudioDeviceInfo.TYPE_USB_DEVICE -> "USB device"
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "built-in speaker"
+        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "earpiece"
+        else -> "type $type"
     }
 
     /**

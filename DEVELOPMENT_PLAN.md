@@ -553,7 +553,9 @@ the existing wake-word FGS can trigger a turn and route playback to the car spea
 car mic — **bypassing Android Auto entirely**. This is a "car mode over Bluetooth" story, testable
 on-device with the actual vehicle, and keeps the Google-free posture intact. If pursued, add as a
 small follow-on: verify wake detection + turn audio routing while connected to car Bluetooth
-(audio-focus behavior, mic source selection, `setCommunicationDevice` to the BT SCO device).
+(audio-focus behavior). Turn audio routing is **already dynamic** — `ConversationController.routeAudio`
+picks the best connected communication device (BT/wired/USB headset → built-in speaker) at turn
+start and re-routes on hot-plug, so a paired car's BT SCO is selected automatically.
 
 *Decision pending user sign-off (investigate-first outcome): treat Android Auto as out of scope;
 optionally schedule the Bluetooth car-mode verification as a follow-on item.*
