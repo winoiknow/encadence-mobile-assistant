@@ -50,6 +50,38 @@ class WakeConfig(context: Context) {
         get() = prefs.getLong(KEY_REFRACTORY_MS, DEFAULT_REFRACTORY_MS)
         set(v) = prefs.edit().putLong(KEY_REFRACTORY_MS, v).apply()
 
+    /**
+     * Use on-device Silero VAD to drive end-of-turn instead of a blind hot-mic window: after the
+     * assistant replies, the turn closes on local trailing silence rather than waiting the full
+     * follow-up window, and background noise is gated off the wire so it can't keep the turn alive.
+     */
+    var vadEnabled: Boolean
+        get() = prefs.getBoolean(KEY_VAD_ENABLED, true)
+        set(v) = prefs.edit().putBoolean(KEY_VAD_ENABLED, v).apply()
+
+    /** Silero speech-probability threshold (0..1) above which a 32 ms window counts as speech. */
+    var vadThreshold: Float
+        get() = prefs.getFloat(KEY_VAD_THRESHOLD, DEFAULT_VAD_THRESHOLD)
+        set(v) = prefs.edit().putFloat(KEY_VAD_THRESHOLD, v).apply()
+
+    /**
+     * Speech "hangover": after the last speech window, keep treating the stream as speech for this
+     * long. Kept ≥ the server's own endpoint silence (~700 ms) so the server still endpoints the
+     * utterance normally on the trailing audio before the wire gate closes.
+     */
+    var vadHangoverMs: Long
+        get() = prefs.getLong(KEY_VAD_HANGOVER_MS, DEFAULT_VAD_HANGOVER_MS)
+        set(v) = prefs.edit().putLong(KEY_VAD_HANGOVER_MS, v).apply()
+
+    /**
+     * After a reply, close the wake turn once the user has been locally silent (per VAD) this long.
+     * Replaces the fixed [com.homelab.voiceassistant.realtime.ConversationController] follow-up
+     * window when VAD is on — a live follow-up keeps pushing it out, so this is trailing silence.
+     */
+    var followupGraceMs: Long
+        get() = prefs.getLong(KEY_FOLLOWUP_GRACE_MS, DEFAULT_FOLLOWUP_GRACE_MS)
+        set(v) = prefs.edit().putLong(KEY_FOLLOWUP_GRACE_MS, v).apply()
+
     companion object {
         const val MODE_BUILTIN = "builtin"
         const val MODE_CUSTOM = "custom"
@@ -57,6 +89,9 @@ class WakeConfig(context: Context) {
         const val DEFAULT_THRESHOLD = 0.5f
         const val DEFAULT_TRIGGER_FRAMES = 2
         const val DEFAULT_REFRACTORY_MS = 1500L
+        const val DEFAULT_VAD_THRESHOLD = 0.35f
+        const val DEFAULT_VAD_HANGOVER_MS = 1000L
+        const val DEFAULT_FOLLOWUP_GRACE_MS = 4000L
         private const val PREFS = "wake_config"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_MODE = "mode"
@@ -65,5 +100,9 @@ class WakeConfig(context: Context) {
         private const val KEY_THRESHOLD = "threshold"
         private const val KEY_TRIGGER_FRAMES = "trigger_frames"
         private const val KEY_REFRACTORY_MS = "refractory_ms"
+        private const val KEY_VAD_ENABLED = "vad_enabled"
+        private const val KEY_VAD_THRESHOLD = "vad_threshold"
+        private const val KEY_VAD_HANGOVER_MS = "vad_hangover_ms"
+        private const val KEY_FOLLOWUP_GRACE_MS = "followup_grace_ms"
     }
 }

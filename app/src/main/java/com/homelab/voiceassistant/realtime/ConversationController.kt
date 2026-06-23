@@ -1,5 +1,6 @@
 package com.homelab.voiceassistant.realtime
 
+import ai.onnxruntime.OrtEnvironment
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -18,6 +19,7 @@ import com.homelab.voiceassistant.audio.AudioCapture
 import com.homelab.voiceassistant.audio.AudioPlayer
 import com.homelab.voiceassistant.audio.Earcon
 import com.homelab.voiceassistant.audio.PcmUtil
+import com.homelab.voiceassistant.audio.SileroVad
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
@@ -59,6 +61,13 @@ object ConversationController {
     private const val ABSOLUTE_MAX_MS = 15 * 60_000L
     /** How often the watchdog checks idle/runaway conditions. */
     private const val WATCHDOG_TICK_MS = 2_000L
+    /** How often the VAD-driven follow-up loop polls for trailing local silence. */
+    private const val VAD_POLL_MS = 100L
+    /** Pre-roll kept while gating the wire, so a follow-up's onset isn't clipped (24 kHz PCM16). */
+    private const val GATE_PREROLL_MS = 300
+    private const val MAX_GATE_PREROLL_BYTES = 24_000 * 2 * GATE_PREROLL_MS / 1000
+    /** Bundled official Silero VAD v5 model. */
+    private const val VAD_ASSET = "vad/silero_vad.onnx"
 
     /**
      * Preferred communication-route devices, best first. External headsets (which carry their own
@@ -82,6 +91,15 @@ object ConversationController {
     private var player: AudioPlayer? = null
     private var audioManager: AudioManager? = null
     private var deviceCallback: AudioDeviceCallback? = null
+    /** On-device VAD; created once (lazily) and reused across turns — reset, not rebuilt, per turn. */
+    private var vad: SileroVad? = null
+    /** True while VAD is gating the wire — set after a reply (idle/follow-up), cleared on speech. */
+    @Volatile private var gating = false
+    /** Pre-roll buffer used only while gating; touched solely on the capture thread. */
+    private val gatePreRoll = ArrayDeque<ByteArray>()
+    private var gatePreRollBytes = 0
+    /** VAD-driven follow-up grace (local trailing silence before close); read from WakeConfig. */
+    @Volatile private var followupGraceMs = WakeConfig.DEFAULT_FOLLOWUP_GRACE_MS
     @Volatile private var active = false
     @Volatile private var turnId = 0
     @Volatile private var followupGen = 0
@@ -112,6 +130,60 @@ object ConversationController {
     /** Mark turn activity so the idle watchdog doesn't close an actively-used conversation. */
     private fun touch() { lastActivityMs = SystemClock.elapsedRealtime() }
 
+    /**
+     * Forward a mic frame to the server. Normally streams everything; while [gating] (the idle
+     * phase after a reply) it sends only when the VAD reports speech, holding a short pre-roll so a
+     * follow-up's onset isn't clipped. Runs solely on the capture thread, so [gatePreRoll] needs no
+     * extra locking. The hangover in [SileroVad] keeps a trailing tail flowing so the server still
+     * endpoints the utterance normally before the gate closes.
+     */
+    private fun sendMicAudio(bytes: ByteArray) {
+        val v = vad
+        if (!gating || v == null) {
+            if (gatePreRoll.isNotEmpty()) { gatePreRoll.clear(); gatePreRollBytes = 0 }
+            sendRaw(bytes)
+            return
+        }
+        if (v.speechActive) {
+            while (gatePreRoll.isNotEmpty()) sendRaw(gatePreRoll.removeFirst())
+            gatePreRollBytes = 0
+            sendRaw(bytes)
+        } else {
+            gatePreRoll.addLast(bytes)
+            gatePreRollBytes += bytes.size
+            while (gatePreRollBytes > MAX_GATE_PREROLL_BYTES && gatePreRoll.isNotEmpty()) {
+                gatePreRollBytes -= gatePreRoll.removeFirst().size
+            }
+        }
+    }
+
+    private fun sendRaw(bytes: ByteArray) {
+        client?.sendAudioAppend(Base64.encodeToString(bytes, Base64.NO_WRAP))
+    }
+
+    /**
+     * Lazily build the Silero VAD once (the session is the expensive part) and reuse it across
+     * turns; per-turn tunables are pushed in each call. Returns null if the model can't load, in
+     * which case the turn degrades to the legacy blind follow-up window.
+     */
+    private fun ensureVad(context: Context, config: WakeConfig): SileroVad? {
+        vad?.let {
+            it.threshold = config.vadThreshold
+            it.hangoverMs = config.vadHangoverMs
+            return it
+        }
+        return runCatching {
+            val bytes = context.applicationContext.assets.open(VAD_ASSET).use { it.readBytes() }
+            SileroVad(
+                OrtEnvironment.getEnvironment(), bytes,
+                threshold = config.vadThreshold, hangoverMs = config.vadHangoverMs,
+            ).also { vad = it; Log.i(TAG, "Silero VAD loaded") }
+        }.getOrElse {
+            Log.e(TAG, "failed to load Silero VAD — falling back to blind follow-up: ${it.message}")
+            null
+        }
+    }
+
     fun startTurn(context: Context, reason: TurnReason) {
         if (active) {
             Log.i(TAG, "startTurn($reason) ignored — turn already active")
@@ -136,7 +208,15 @@ object ConversationController {
         }
 
         Log.i(TAG, "startTurn(reason=$reason)")
-        refractoryMs = WakeConfig(context).refractoryMs // settle window applied at endTurn
+        val wakeConfig = WakeConfig(context)
+        refractoryMs = wakeConfig.refractoryMs // settle window applied at endTurn
+        followupGraceMs = wakeConfig.followupGraceMs
+        // Prepare the VAD for this turn (created once, reused). Wire-gating only kicks in after the
+        // first reply (the idle/follow-up phase), so the initial utterance streams unconditionally.
+        val turnVad = if (wakeConfig.vadEnabled) ensureVad(context, wakeConfig) else null
+        turnVad?.reset()
+        gating = false
+        gatePreRoll.clear(); gatePreRollBytes = 0
         Earcon.ensureLoaded(context) // preload so the chime is ready when the mic goes hot
         active = true
         speaking = false
@@ -182,10 +262,14 @@ object ConversationController {
         // now, so cue the user audibly/visually here rather than waiting for session.created.
         Earcon.playAcknowledge(context)
         uiListening()
-        val cap = AudioCapture(onPcm = { bytes ->
-            client?.sendAudioAppend(Base64.encodeToString(bytes, Base64.NO_WRAP))
-            if (!speaking) uiLevel(PcmUtil.rms(bytes)) // green: hearing the user
-        })
+        val cap = AudioCapture(
+            onPcm = { bytes ->
+                sendMicAudio(bytes)
+                if (!speaking) uiLevel(PcmUtil.rms(bytes)) // green: hearing the user
+            },
+            // 16 kHz tap feeds the VAD; null when VAD is off so the resampler isn't even built.
+            onPcm16k = turnVad?.let { v -> { samples: ShortArray, n: Int -> v.accept(samples, n) } },
+        )
         capture = cap
         cap.start(scope)
 
@@ -226,6 +310,7 @@ object ConversationController {
             override fun onSpeechStarted() {
                 pl.flush()        // barge-in
                 followupGen++     // user is speaking again — cancel any pending follow-up close
+                gating = false    // stream this utterance cleanly (server VAD owns endpointing)
                 speaking = false
                 touch()
                 uiListening()
@@ -235,6 +320,7 @@ object ConversationController {
                 // A new response is being generated (often a tool-driven follow-up); don't let a
                 // pending follow-up close fire mid-response.
                 followupGen++
+                gating = false
                 speaking = true
                 responseInFlight = true // watchdog won't end the turn until the response completes
                 touch()
@@ -242,19 +328,50 @@ object ConversationController {
             }
 
             override fun onResponseDone() {
-                // Wake turns have no UI to dismiss: after the reply, wait a short follow-up window
-                // for the user to continue; close if they stay quiet. Assist turns end via onHide.
+                // Wake turns have no UI to dismiss: after the reply, wait for the user to continue;
+                // close if they stay quiet. Assist turns end via onHide.
                 speaking = false
                 responseInFlight = false
                 touch()
                 uiListening()
                 if (reason != TurnReason.WAKE_WORD) return
+                // Enter the idle/follow-up phase: gate the wire so background noise can't reach the
+                // server (and falsely keep the turn alive). A real follow-up disengages gating in
+                // onSpeechStarted once its onset passes the VAD.
+                gating = turnVad != null
                 val gen = ++followupGen
+                val pl = player
                 scope.launch {
-                    delay(FOLLOWUP_MS)
-                    if (active && turnId == myTurn && followupGen == gen) {
-                        Log.i(TAG, "wake turn idle after response — closing")
-                        endTurn()
+                    // response.done means the server finished SENDING; the AudioPlayer still has
+                    // buffered audio playing out. Anchor the follow-up window to when playback
+                    // actually drains, so the grace counts real post-reply silence, not playout.
+                    while (active && turnId == myTurn && followupGen == gen && pl?.isDrained() == false) {
+                        delay(VAD_POLL_MS)
+                    }
+                    val replyEndedAt = SystemClock.elapsedRealtime()
+                    if (turnVad == null) {
+                        // No VAD: fall back to the legacy blind follow-up window (from playout end).
+                        while (active && turnId == myTurn && followupGen == gen) {
+                            delay(VAD_POLL_MS)
+                            if (responseInFlight) continue
+                            if (SystemClock.elapsedRealtime() - replyEndedAt >= FOLLOWUP_MS) {
+                                Log.i(TAG, "wake turn idle after reply — closing"); endTurn(); break
+                            }
+                        }
+                        return@launch
+                    }
+                    // VAD-driven: close once the user has been locally silent for the grace window.
+                    // A live follow-up keeps pushing lastSpeechAtMs out, so this is true trailing
+                    // silence — not a blind timer — and noise (which VAD ignores) won't defer it.
+                    while (active && turnId == myTurn && followupGen == gen) {
+                        delay(VAD_POLL_MS)
+                        if (responseInFlight) continue // a new reply began; never close mid-response
+                        val now = SystemClock.elapsedRealtime()
+                        val lastVoice = maxOf(replyEndedAt, turnVad.lastSpeechAtMs)
+                        if (now - lastVoice >= followupGraceMs) {
+                            Log.i(TAG, "wake turn: ${now - lastVoice}ms local silence after playout — closing")
+                            endTurn(); break
+                        }
                     }
                 }
             }
@@ -288,6 +405,10 @@ object ConversationController {
         active = false
         speaking = false
         responseInFlight = false
+        gating = false
+        gatePreRoll.clear(); gatePreRollBytes = 0
+        // VAD session is reused across turns (reset, not closed); just clear its streaming state.
+        runCatching { vad?.reset() }
         // Each teardown step is isolated so one failure can't skip the mic-arbiter release below —
         // the wake-word loop must always be able to reacquire the mic.
         runCatching { capture?.stop() }; capture = null

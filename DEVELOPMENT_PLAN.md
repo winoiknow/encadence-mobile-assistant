@@ -449,6 +449,27 @@ the LLM from ambient sound. Fixed before tuning:
   Transcript plumbing verified live (transcripts logged); the socket recycles on the next wake.
 - *Follow-up:* consider making the closer phrase(s) user-configurable and shortening or adapting
   the follow-up window under sustained ambient noise.
+- **On-device VAD turn-taking (DONE — Silero v5).** Replaced the blind 6 s hot-mic follow-up with
+  on-device voice-activity detection (`audio/SileroVad` — official Silero v5 ONNX in
+  `assets/vad/silero_vad.onnx`, reuses the openWakeWord ONNX runtime; ~1 % of a core, single-thread
+  no-spin). `AudioCapture` exposes a live 48→16 kHz tap (built only when VAD is on). Behaviors:
+  - **End-of-turn anchored to playout, not `response.done`.** `AudioPlayer.isDrained()` (queue empty
+    *and* the playout head has reached every written frame) gates the grace start, so the window
+    counts real post-reply silence instead of starting while buffered audio is still playing.
+  - **VAD-driven close:** after a reply the wake turn closes once the user has been locally silent
+    for `WakeConfig.followupGraceMs` (default **4 s**); a live follow-up keeps pushing it out, and
+    non-speech noise (which Silero scores ~0) never extends it.
+  - **Wire-gating in the idle phase:** between a reply and the next real utterance, only
+    VAD-confirmed speech reaches the server (300 ms pre-roll so onsets aren't clipped, 1 s hangover
+    so the server still endpoints normally), so background noise can't reach the server to loop.
+    The initial post-wake utterance is never gated.
+  - Tunables in `WakeConfig`: `vadEnabled`, `vadThreshold` (0.35), `vadHangoverMs` (1000),
+    `followupGraceMs` (4000). VAD off → exact legacy blind-window behavior.
+  - **Silero v5 gotcha (fixed):** the model input is `[1, 576]` — 512 new samples **plus the
+    previous step's 64-sample context prepended**; feeding bare `[1, 512]` returns ~0 for all audio.
+    Verified live: `speech START p=0.95` on follow-ups, multi-turn held open, "Goodbye" closed at once.
+  - *Limit:* mid-utterance patience past the server's ~700 ms endpoint is a server-side
+    `silence_duration_ms` knob — the server owns VAD and rejects client `session.update`.
 - **Destructive-action cancel window (DONE):** `place_call`/`send_sms` fire immediately but pop a
   brief modal countdown ("Calling Mom… ✕ Cancel", `ui/ActionConfirm`, default 3 s via
   `WebhookConfig.confirmDestructiveMs`) and proceed unless cancelled — so the agent can dial without

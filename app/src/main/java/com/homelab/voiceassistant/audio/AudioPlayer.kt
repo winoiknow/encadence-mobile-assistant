@@ -17,6 +17,8 @@ class AudioPlayer(private val rate: Int = 24_000) {
     private val queue = LinkedBlockingQueue<ByteArray>()
     private var thread: Thread? = null
     @Volatile private var running = false
+    /** Total PCM16 frames handed to playback since start/flush; compared to the playout head. */
+    @Volatile private var enqueuedFrames = 0L
 
     fun start() {
         if (running) return
@@ -43,6 +45,7 @@ class AudioPlayer(private val rate: Int = 24_000) {
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         track?.play()
+        enqueuedFrames = 0L
         running = true
         thread = Thread({ drain() }, "audio-player").apply { start() }
     }
@@ -55,7 +58,22 @@ class AudioPlayer(private val rate: Int = 24_000) {
     }
 
     fun write(pcm: ByteArray) {
-        if (running) queue.offer(pcm)
+        if (running) {
+            queue.offer(pcm)
+            enqueuedFrames += pcm.size / 2 // PCM16 mono: 2 bytes per frame
+        }
+    }
+
+    /**
+     * True once everything written has actually played out (queue empty and the playout head has
+     * reached every enqueued frame). Lets callers anchor end-of-turn logic to when the assistant
+     * stops being *audible*, not to when the last bytes merely arrived from the server.
+     */
+    fun isDrained(): Boolean {
+        if (!running) return true
+        if (queue.isNotEmpty()) return false
+        val head = track?.playbackHeadPosition?.toLong() ?: return true
+        return head >= enqueuedFrames
     }
 
     /** Barge-in: discard everything pending so the user can interrupt immediately. */
@@ -63,9 +81,10 @@ class AudioPlayer(private val rate: Int = 24_000) {
         queue.clear()
         track?.let {
             it.pause()
-            it.flush()
+            it.flush() // resets the playback head position to 0
             it.play()
         }
+        enqueuedFrames = 0L
         Log.i(TAG, "playback flushed (barge-in)")
     }
 

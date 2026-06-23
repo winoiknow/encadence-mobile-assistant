@@ -31,9 +31,16 @@ class AudioCapture(
     private val outRate: Int = 24_000,
     private val maxPreRollMs: Int = 6_000,
     private val onPcm: (ByteArray) -> Unit,
+    /**
+     * Optional 16 kHz mono PCM16 tap off the same (AEC'd) mic stream, delivered live every frame
+     * regardless of pre-roll gating — used by the on-device VAD. Null disables the tap.
+     */
+    private val onPcm16k: ((ShortArray, Int) -> Unit)? = null,
 ) {
     private val factor = captureRate / outRate
     private val resampler = AudioResampler(factor)
+    // Parallel 48->16 kHz decimator for the VAD tap (factor 3); only built when a tap is wired.
+    private val resampler16 = if (onPcm16k != null) AudioResampler(captureRate / 16_000) else null
     @Volatile private var running = false
     private var job: Job? = null
 
@@ -86,6 +93,9 @@ class AudioCapture(
                 while (running && isActive) {
                     val n = record.read(frame, 0, frame.size)
                     if (n <= 0) continue
+                    // VAD tap: live 16 kHz, before pre-roll gating, so the detector tracks the
+                    // current mic state even during the socket-connect buffering window.
+                    resampler16?.let { r -> val s = r.process(frame, n); onPcm16k?.invoke(s, s.size) }
                     val bytes = PcmUtil.shortsToLeBytes(resampler.process(frame, n))
                     if (goLiveRequested && !live) {
                         val held = preRollBytes
