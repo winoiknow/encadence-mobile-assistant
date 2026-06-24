@@ -75,4 +75,12 @@
     <string name="wake_debounce_hint">Higher rejects brief background spikes; slightly slower to fire.</string>
     <string name="wake_refractory_label">Post-turn settle: %d ms</string>
     <string name="wake_refractory_hint">Ignore the wake word for this long after a turn ends (prevents re-trigger loops).</string>
+
+    <string name="vad_section">Turn-taking (voice activity)</string>
+    <string name="vad_subtitle">On-device Silero VAD ends the turn on real silence and keeps follow-ups seamless. Off = legacy fixed follow-up window.</string>
+    <string name="vad_enabled">On-device VAD turn-taking</string>
+    <string name="vad_followup_label">Follow-up window: %d ms</string>
+    <string name="vad_followup_hint">After a reply, keep listening this long for a follow-up before closing (silence only; speech keeps it open).</string>
+    <string name="vad_hangover_label">Speech hangover: %d ms</string>
+    <string name="vad_hangover_hint">Keep treating the stream as speech this long after the last detected speech; bridges brief pauses.</string>
 </resources>

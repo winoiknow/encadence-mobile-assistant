@@ -114,6 +114,28 @@ class MainActivity : AppCompatActivity() {
         onSeek(refractory) { refractoryLabel.text = getString(R.string.wake_refractory_label, it) }
         refreshWakeStatus()
 
+        // Turn-taking (Silero VAD)
+        val vadEnabled = findViewById<Switch>(R.id.vadEnabled)
+        val vadThreshold = findViewById<SeekBar>(R.id.vadThreshold)
+        val vadThresholdLabel = findViewById<TextView>(R.id.vadThresholdLabel)
+        val followup = findViewById<SeekBar>(R.id.followup)
+        val followupLabel = findViewById<TextView>(R.id.followupLabel)
+        val hangover = findViewById<SeekBar>(R.id.hangover)
+        val hangoverLabel = findViewById<TextView>(R.id.hangoverLabel)
+
+        vadEnabled.isChecked = wake.vadEnabled
+        // VAD speech threshold 0..1 via 0..100. Takes effect on the next turn (read at startTurn).
+        vadThreshold.progress = (wake.vadThreshold * 100).toInt().coerceIn(0, vadThreshold.max)
+        vadThresholdLabel.text = vadThresholdText(vadThreshold.progress)
+        onSeek(vadThreshold) { vadThresholdLabel.text = vadThresholdText(it) }
+        // Follow-up window (ms) and speech hangover (ms).
+        followup.progress = wake.followupGraceMs.toInt().coerceIn(0, followup.max)
+        followupLabel.text = getString(R.string.vad_followup_label, followup.progress)
+        onSeek(followup) { followupLabel.text = getString(R.string.vad_followup_label, it) }
+        hangover.progress = wake.vadHangoverMs.toInt().coerceIn(0, hangover.max)
+        hangoverLabel.text = getString(R.string.vad_hangover_label, hangover.progress)
+        onSeek(hangover) { hangoverLabel.text = getString(R.string.vad_hangover_label, it) }
+
         findViewById<Button>(R.id.importUrl).setOnClickListener {
             val u = url.text.toString().trim()
             if (u.isEmpty()) { toast("Enter a model URL first"); return@setOnClickListener }
@@ -157,6 +179,10 @@ class MainActivity : AppCompatActivity() {
             wake.threshold = threshold.progress / 100f
             wake.triggerFrames = debounce.progress + 1
             wake.refractoryMs = refractory.progress.toLong()
+            wake.vadEnabled = vadEnabled.isChecked
+            wake.vadThreshold = vadThreshold.progress / 100f
+            wake.followupGraceMs = followup.progress.toLong()
+            wake.vadHangoverMs = hangover.progress.toLong()
             if (wake.enabled) WakeWordService.reload(this) else WakeWordService.stop(this)
             toast(getString(R.string.saved))
         }
@@ -317,6 +343,8 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun thresholdText(progress: Int) = "Detection threshold: %.2f".format(progress / 100f)
+
+    private fun vadThresholdText(progress: Int) = "VAD speech threshold: %.2f".format(progress / 100f)
 
     /** Attach a progress listener that just reports the current value (used for label updates). */
     private fun onSeek(sb: SeekBar, onChange: (Int) -> Unit) {

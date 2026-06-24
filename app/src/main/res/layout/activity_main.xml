@@ -187,6 +187,37 @@
         <SeekBar android:id="@+id/refractory" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:max="3000" />
 
+        <!-- Turn-taking (Silero VAD) -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/vad_section" android:textSize="22sp" android:textStyle="bold"
+            android:paddingTop="28dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/vad_subtitle" android:textSize="14sp"
+            android:paddingTop="2dp" android:paddingBottom="8dp" />
+
+        <Switch android:id="@+id/vadEnabled" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/vad_enabled"
+            android:paddingTop="4dp" android:paddingBottom="4dp" />
+
+        <TextView android:id="@+id/vadThresholdLabel" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:paddingTop="12dp" />
+        <SeekBar android:id="@+id/vadThreshold" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:max="100" />
+
+        <TextView android:id="@+id/followupLabel" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:paddingTop="12dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/vad_followup_hint" android:textSize="12sp" />
+        <SeekBar android:id="@+id/followup" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:max="8000" />
+
+        <TextView android:id="@+id/hangoverLabel" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:paddingTop="12dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/vad_hangover_hint" android:textSize="12sp" />
+        <SeekBar android:id="@+id/hangover" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:max="2000" />
+
         <!-- Device tools (webhooks) -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/tools_section" android:textSize="22sp" android:textStyle="bold"
