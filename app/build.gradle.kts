@@ -42,8 +42,26 @@ android {
         buildConfigField("String", "S2S_TOKEN", "\"${secret("s2s.token")}\"")
     }
 
+    signingConfigs {
+        // Release signing reads from git-ignored local.properties (release.storeFile /
+        // release.storePassword / release.keyAlias / release.keyPassword), with an env-var fallback
+        // for CI (RELEASE_STOREFILE, RELEASE_STOREPASSWORD, …). No keystore present (fresh clone /
+        // CI without secrets) → the release build stays unsigned rather than failing configuration.
+        val storePath = secret("release.storeFile")
+        if (storePath.isNotEmpty()) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = secret("release.storePassword")
+                keyAlias = secret("release.keyAlias")
+                keyPassword = secret("release.keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // null when no keystore is configured → unsigned release (see signingConfigs above).
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
