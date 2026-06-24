@@ -534,6 +534,12 @@ it would require the wake loop to buffer and hand off — a follow-up if one-bre
 
 **Objective:** a repeatable test matrix and a clean, documented install.
 
+**Status (v0.8.0):** test matrix ([TEST_MATRIX.md](TEST_MATRIX.md)), signed release APK (release
+`signingConfig` from git-ignored `local.properties`; `CN=winoiknow`, RSA v2), and install guide
+([INSTALL.md](INSTALL.md)) are **done**. Release published at the `v0.8.0` tag with the APK attached.
+Outstanding (optional): Robolectric unit tests for `ToolRouter`, and a physical walk of the full
+matrix on a freshly-wiped device by a second person.
+
 ### Scope / tasks
 - **Test matrix** consolidating §10:
   - Wake word (screen off, indicator), socket (session events on open), each tool in isolation
