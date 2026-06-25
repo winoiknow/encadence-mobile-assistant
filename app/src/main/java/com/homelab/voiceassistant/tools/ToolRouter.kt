@@ -68,12 +68,20 @@ class ToolRouter(private val appContext: Context) {
         if (!granted(Manifest.permission.CALL_PHONE)) return err("CALL_PHONE not granted")
         val name = args.str("name")
         var number = args.str("number")
+        var label = name
         if (number.isNullOrBlank()) {
             val n = name ?: return err("provide 'number' or 'name'")
-            number = firstNumberFor(n) ?: return err("no contact match for '$n'")
+            val resolved = resolveContact(n)
+            if (resolved == null) {
+                Log.i(TAG, "place_call: no contact match for '$n'")
+                return err("no contact match for '$n'")
+            }
+            number = resolved.number
+            label = resolved.name
+            Log.i(TAG, "place_call: resolved '$n' -> ${resolved.name}")
         }
         // Cancel-window: dial immediately but give the user a few seconds to abort by hand.
-        if (!confirm("Calling ${name ?: number}…")) return err("cancelled by user")
+        if (!confirm("Calling ${label ?: number}…")) return err("cancelled by user")
         appContext.startActivity(
             Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -127,11 +135,50 @@ class ToolRouter(private val appContext: Context) {
         return buildJsonObject { put("ok", true) }
     }
 
-    private fun firstNumberFor(name: String): String? =
+    private data class Contact(val name: String, val number: String)
+
+    /**
+     * Resolve a spoken contact reference to a number, tolerant of how the LLM phrases it. Models
+     * often pass the number-type **label** ("Mom mobile", "Mom's mobile", "Moms mobile") instead of
+     * the bare contact name, which a plain `DISPLAY_NAME LIKE '%Mom mobile%'` never matches. So we:
+     *   1. detect + strip a type label (mobile/cell/home/work/…) and possessives from the query,
+     *   2. try progressively looser name queries (raw → stripped → without a trailing s),
+     *   3. when a label was given, prefer the number of that type (call Mom's *mobile* specifically).
+     */
+    private fun resolveContact(query: String): Contact? {
+        var wantedType: Int? = null
+        val nameWords = query.trim().split(Regex("\\s+")).filter { w ->
+            val key = w.lowercase().trim('.', ',', '!', '?', '\'', '’')
+            val t = TYPE_LABELS[key]
+            if (t != null && wantedType == null) { wantedType = t; false } else t == null
+        }
+        val bare = nameWords.joinToString(" ").removeSuffix("'s").removeSuffix("’s").trim()
+        // Loosest last; LinkedHashSet de-dupes when stripping was a no-op.
+        val candidates = linkedSetOf(query.trim(), bare, bare.trimEnd('s', 'S')).filter { it.isNotBlank() }
+        for (q in candidates) {
+            val rows = contactsMatching(q)
+            if (rows.isEmpty()) continue
+            val chosen = wantedType?.let { wt -> rows.firstOrNull { it.first == wt } } ?: rows.first()
+            return Contact(chosen.second, chosen.third)
+        }
+        return null
+    }
+
+    /** Contacts whose display name contains [name]: (type, displayName, number), ordered by name. */
+    private fun contactsMatching(name: String): List<Triple<Int, String, String>> {
+        val out = ArrayList<Triple<Int, String, String>>()
         appContext.contentResolver.query(
-            Phone.CONTENT_URI, arrayOf(Phone.NUMBER),
-            "${Phone.DISPLAY_NAME} LIKE ?", arrayOf("%$name%"), null,
-        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            Phone.CONTENT_URI,
+            arrayOf(Phone.TYPE, Phone.DISPLAY_NAME, Phone.NUMBER),
+            "${Phone.DISPLAY_NAME} LIKE ?", arrayOf("%$name%"), Phone.DISPLAY_NAME,
+        )?.use { c ->
+            val ti = c.getColumnIndexOrThrow(Phone.TYPE)
+            val ni = c.getColumnIndexOrThrow(Phone.DISPLAY_NAME)
+            val nu = c.getColumnIndexOrThrow(Phone.NUMBER)
+            while (c.moveToNext()) out.add(Triple(c.getInt(ti), c.getString(ni), c.getString(nu)))
+        }
+        return out
+    }
 
     private fun granted(p: String) =
         ContextCompat.checkSelfPermission(appContext, p) == PackageManager.PERMISSION_GRANTED
@@ -143,5 +190,14 @@ class ToolRouter(private val appContext: Context) {
     companion object {
         private const val TAG = "ToolRouter"
         val TOOLS = listOf("lookup_contact", "place_call", "send_sms", "music_control", "navigate")
+
+        /** Number-type label words the model tacks onto a name ("Mom mobile") -> Phone.TYPE_*. */
+        private val TYPE_LABELS = mapOf(
+            "mobile" to Phone.TYPE_MOBILE, "cell" to Phone.TYPE_MOBILE, "cellphone" to Phone.TYPE_MOBILE,
+            "cellular" to Phone.TYPE_MOBILE, "iphone" to Phone.TYPE_MOBILE,
+            "home" to Phone.TYPE_HOME, "house" to Phone.TYPE_HOME,
+            "work" to Phone.TYPE_WORK, "office" to Phone.TYPE_WORK, "business" to Phone.TYPE_WORK,
+            "main" to Phone.TYPE_MAIN,
+        )
     }
 }
