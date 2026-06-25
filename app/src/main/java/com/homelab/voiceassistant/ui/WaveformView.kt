@@ -28,9 +28,14 @@ class WaveformView @JvmOverloads constructor(
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL; color = 0xE60B1120.toInt() // translucent dark pill
     }
+    private val spinnerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
+    }
     private val rect = RectF()
+    private val arcRect = RectF()
 
     @Volatile private var barColor = COLOR_CONNECTING
+    @Volatile private var thinking = false
     @Volatile private var targetAmp = 0f
     private var amp = 0f
 
@@ -40,20 +45,28 @@ class WaveformView @JvmOverloads constructor(
         if (v > targetAmp) targetAmp = v // attack fast; onDraw handles the decay
     }
 
-    fun setListening() { barColor = COLOR_LISTEN }
-    fun setSpeaking() { barColor = COLOR_SPEAK }
-    fun setConnecting() { barColor = COLOR_CONNECTING }
+    fun setListening() { barColor = COLOR_LISTEN; thinking = false }
+    fun setSpeaking() { barColor = COLOR_SPEAK; thinking = false }
+    fun setConnecting() { barColor = COLOR_CONNECTING; thinking = false }
+    /** Waiting on the agent: swap the bars for a spinning arc until the reply starts. */
+    fun setThinking() { barColor = COLOR_THINK; thinking = true }
 
     override fun onDraw(canvas: Canvas) {
-        // Smooth the amplitude toward target, then let target decay so bars settle when quiet.
-        amp += (targetAmp - amp) * 0.35f
-        targetAmp *= 0.90f
-
         val w = width.toFloat()
         val h = height.toFloat()
         val pill = h * 0.5f
         rect.set(0f, 0f, w, h)
         canvas.drawRoundRect(rect, pill, pill, bgPaint)
+
+        if (thinking) {
+            drawSpinner(canvas, w, h)
+            postInvalidateOnAnimation()
+            return
+        }
+
+        // Smooth the amplitude toward target, then let target decay so bars settle when quiet.
+        amp += (targetAmp - amp) * 0.35f
+        targetAmp *= 0.90f
 
         barPaint.color = barColor
         val padding = h * 0.28f
@@ -75,10 +88,27 @@ class WaveformView @JvmOverloads constructor(
         postInvalidateOnAnimation()
     }
 
+    /** A rotating 270° arc on a faint track — the "thinking / waiting on the agent" indicator. */
+    private fun drawSpinner(canvas: Canvas, w: Float, h: Float) {
+        val cx = w / 2f
+        val cy = h / 2f
+        val radius = h * 0.30f
+        val stroke = (h * 0.10f).coerceAtLeast(3f)
+        arcRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
+        spinnerPaint.strokeWidth = stroke
+        // Faint full track, then the bright sweeping arc rotating with time.
+        spinnerPaint.color = (barColor and 0x00FFFFFF) or 0x33000000 // ~20% alpha track
+        canvas.drawArc(arcRect, 0f, 360f, false, spinnerPaint)
+        spinnerPaint.color = barColor
+        val start = (SystemClock.uptimeMillis() / 3L % 360L).toFloat()
+        canvas.drawArc(arcRect, start, 270f, false, spinnerPaint)
+    }
+
     companion object {
         private val COLOR_LISTEN = Color.parseColor("#34E7C0")     // green — hearing the user
         private val COLOR_SPEAK = Color.parseColor("#4DA6FF")      // blue — assistant speaking
         private val COLOR_CONNECTING = Color.parseColor("#5A6B82") // grey — connecting
+        private val COLOR_THINK = Color.parseColor("#FFB454")      // amber — waiting on the agent
         private const val LEVEL_GAIN = 6f
     }
 }

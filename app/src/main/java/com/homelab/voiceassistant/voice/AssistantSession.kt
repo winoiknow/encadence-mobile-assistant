@@ -6,6 +6,7 @@ import android.service.voice.VoiceInteractionSession
 import android.util.Log
 import android.view.View
 import android.widget.Button
+import android.widget.TextView
 import com.homelab.voiceassistant.R
 import com.homelab.voiceassistant.realtime.ConversationController
 import com.homelab.voiceassistant.realtime.TurnReason
@@ -25,10 +26,12 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     private val appContext = context.applicationContext
     private var wave: WaveformView? = null
+    private var status: TextView? = null
 
     override fun onCreateContentView(): View {
         val view = layoutInflater.inflate(R.layout.voice_session, null)
         wave = view.findViewById(R.id.sessionWave)
+        status = view.findViewById(R.id.sessionStatus)
         view.findViewById<Button>(R.id.sessionStop).setOnClickListener {
             Log.i(TAG, "Stop tapped")
             hide() // -> onHide -> endTurn
@@ -39,7 +42,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         Log.i(TAG, "onShow: assist triggered (showFlags=$showFlags)")
-        ConversationController.attachTurnUi(wave) // feed live listen/speak levels into the card
+        ConversationController.attachTurnUi(wave, status) // feed live state into the card
         ConversationController.startTurn(appContext, TurnReason.ASSIST_GESTURE)
     }
 

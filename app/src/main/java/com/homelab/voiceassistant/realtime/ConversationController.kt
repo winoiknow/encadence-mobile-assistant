@@ -2,6 +2,7 @@ package com.homelab.voiceassistant.realtime
 
 import ai.onnxruntime.OrtEnvironment
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
@@ -16,6 +17,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.audio.AudioCapture
 import com.homelab.voiceassistant.audio.AudioPlayer
@@ -26,6 +28,7 @@ import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.tools.WebhookEndpoint
+import com.homelab.voiceassistant.ui.TurnActivity
 import com.homelab.voiceassistant.ui.TurnOverlay
 import com.homelab.voiceassistant.ui.WaveformView
 import com.homelab.voiceassistant.wake.MicArbiter
@@ -121,20 +124,34 @@ object ConversationController {
     @Volatile private var lastActivityMs = 0L
     /** Waveform hosted by the assist session's own window (set while an assist turn is shown). */
     @Volatile private var sessionWave: WaveformView? = null
+    /** Status label in the assist session's window (set while an assist turn is shown). */
+    @Volatile private var sessionStatus: TextView? = null
+    /** True once the first audio delta of the current response has played — flips Thinking→Speaking. */
+    @Volatile private var audioStarted = false
     /** Post-turn wake-suppression window (read from WakeConfig at turn start). */
     @Volatile private var refractoryMs = WakeConfig.DEFAULT_REFRACTORY_MS
     private var reason: TurnReason = TurnReason.ASSIST_GESTURE
 
     /**
-     * Let the assist session register/clear its in-window waveform. Assist turns draw their UI in
-     * the VoiceInteractionSession window (which is on top); wake turns use [TurnOverlay] instead.
+     * Let the assist session register/clear its in-window UI (waveform + status label). Assist turns
+     * draw their UI in the VoiceInteractionSession window (on top); wake turns use [TurnOverlay].
      */
-    fun attachTurnUi(wave: WaveformView?) { sessionWave = wave }
+    fun attachTurnUi(wave: WaveformView?, status: TextView? = null) {
+        sessionWave = wave
+        sessionStatus = status
+    }
 
     // Route turn-state UI to whichever surface is active (overlay for wake, session card for assist).
-    private fun uiListening() { TurnOverlay.listening(); sessionWave?.setListening() }
-    private fun uiSpeaking() { TurnOverlay.speaking(); sessionWave?.setSpeaking() }
+    private fun uiListening() { TurnOverlay.listening(); sessionWave?.setListening(); setSessionStatus("Listening…") }
+    private fun uiThinking() { TurnOverlay.thinking(); sessionWave?.setThinking(); setSessionStatus("Thinking…") }
+    private fun uiSpeaking() { TurnOverlay.speaking(); sessionWave?.setSpeaking(); setSessionStatus("Speaking…") }
     private fun uiLevel(rms: Float) { TurnOverlay.level(rms); sessionWave?.setLevel(rms) }
+
+    /** Status label lives in the session window; update it on the main thread. */
+    private fun setSessionStatus(text: String) {
+        val v = sessionStatus ?: return
+        v.post { v.text = text }
+    }
 
     /** Mark turn activity so the idle watchdog doesn't close an actively-used conversation. */
     private fun touch() { lastActivityMs = SystemClock.elapsedRealtime() }
@@ -230,6 +247,7 @@ object ConversationController {
         active = true
         speaking = false
         responseInFlight = false
+        audioStarted = false
         lastActivityMs = SystemClock.elapsedRealtime()
         this.reason = reason
         val myTurn = ++turnId
@@ -239,9 +257,13 @@ object ConversationController {
         try {
         MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
         routeAudio(context)         // voice-comm path (for AEC); follows the active output device
-        // Wake turns have no other UI, so show the modal overlay. Assist turns draw the same
-        // card in their own (on-top) session window — see AssistantSession.
-        if (reason == TurnReason.WAKE_WORD) TurnOverlay.show(context) { endTurn() }
+        // Wake turns have no other UI, so show the modal indicator. A plain overlay can't draw over
+        // the secure keyguard, so when locked we use the show-when-locked TurnActivity instead;
+        // otherwise the lighter floating overlay. Assist turns draw in their own session window.
+        if (reason == TurnReason.WAKE_WORD) {
+            val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+            if (locked) TurnActivity.show(context) else TurnOverlay.show(context) { endTurn() }
+        }
 
         // Watchdog: ends the turn on prolonged inactivity or an absolute runaway, but NEVER while a
         // response is streaming — so a long tool-driven reply is never cut off mid-sentence.
@@ -308,6 +330,8 @@ object ConversationController {
             override fun onAudioDelta(pcm24: ByteArray) {
                 pl.write(pcm24)
                 touch()
+                // First audio of the reply: leave the "Thinking…" spinner for the speaking waveform.
+                if (!audioStarted) { audioStarted = true; uiSpeaking() }
                 uiLevel(PcmUtil.rms(pcm24)) // blue: assistant speaking
             }
 
@@ -338,8 +362,9 @@ object ConversationController {
                 gating = false
                 speaking = true
                 responseInFlight = true // watchdog won't end the turn until the response completes
+                audioStarted = false    // waiting on the agent now — show the thinking spinner
                 touch()
-                uiSpeaking()
+                uiThinking()
             }
 
             override fun onResponseDone() {
@@ -430,6 +455,7 @@ object ConversationController {
         runCatching { client?.close() }; client = null
         runCatching { player?.stop() }; player = null
         runCatching { TurnOverlay.hide() }
+        runCatching { TurnActivity.dismiss() } // finish the over-lockscreen indicator if shown
         runCatching { restoreAudioRoute() }
         // Release the mic but hold off wake detection for the settle window (anti false-wake loop).
         MicArbiter.endExclusive(refractoryMs)
