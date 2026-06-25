@@ -62,10 +62,10 @@ Returns 0+ matches so Hermes can disambiguate verbally before calling.
 ### 3. `send_sms` — send a text message
 `POST /tool/send_sms`
 ```jsonc
-// request
-{ "to": "+15551234567", "body": "On my way" }
+// request — "to" may be a number OR a contact name (resolved on-device, like place_call)
+{ "to": "+15551234567", "body": "On my way" }   // or: { "to": "Mom", "body": "On my way" }
 // response
-{ "ok": true }
+{ "ok": true, "to": "+15551234567" }
 ```
 
 ### 4. `music_control` — control media playback
@@ -104,3 +104,7 @@ Returns 0+ matches so Hermes can disambiguate verbally before calling.
 - `place_call` resolves a contact `name` itself (it returns the first match), so a single
   `place_call({"name":"Mom"})` is enough — only use `lookup_contact` first when you need to
   disambiguate multiple matches or speak the candidates.
+- Both `place_call` (`name`) and `send_sms` (`to`) resolve a contact name on-device and are
+  **tolerant of number-type labels and possessives** — `"Mom"`, `"Mom mobile"`, `"Mom's mobile"`,
+  and `"Moms mobile"` all resolve to the contact *Mom* (and prefer that number type when given). So
+  there's no need to strip the label before calling; pass the name as spoken.

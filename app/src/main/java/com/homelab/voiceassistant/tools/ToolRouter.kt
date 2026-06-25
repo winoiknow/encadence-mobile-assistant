@@ -91,12 +91,27 @@ class ToolRouter(private val appContext: Context) {
 
     private fun sendSms(args: JsonObject): JsonObject {
         if (!granted(Manifest.permission.SEND_SMS)) return err("SEND_SMS not granted")
-        val to = args.str("to") ?: return err("missing 'to'")
+        val toArg = args.str("to") ?: return err("missing 'to'")
         val body = args.str("body") ?: return err("missing 'body'")
-        if (!confirm("Texting $to…")) return err("cancelled by user")
+        // "to" may be a number or a contact name (resolved like place_call, tolerant of labels).
+        var label = toArg
+        val number = if (looksLikeNumber(toArg)) {
+            toArg
+        } else {
+            val c = resolveContact(toArg) ?: return err("no contact match for '$toArg'")
+            label = c.name
+            c.number
+        }
+        if (!confirm("Texting $label…")) return err("cancelled by user")
         val sms = appContext.getSystemService(SmsManager::class.java)
-        sms.sendTextMessage(to, null, body, null, null)
-        return buildJsonObject { put("ok", true) }
+        sms.sendTextMessage(number, null, body, null, null)
+        return buildJsonObject { put("ok", true); put("to", number) }
+    }
+
+    /** True if [s] is a dial-able number (digits plus the usual phone punctuation), not a name. */
+    private fun looksLikeNumber(s: String): Boolean {
+        val digits = s.count { it.isDigit() }
+        return digits >= 3 && s.all { it.isDigit() || it in "+()-. " }
     }
 
     /** Show the cancel-window for a destructive action; true = proceed, false = user cancelled. */
