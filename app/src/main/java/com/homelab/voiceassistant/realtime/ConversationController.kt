@@ -4,8 +4,10 @@ import ai.onnxruntime.OrtEnvironment
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -63,6 +65,9 @@ object ConversationController {
     private const val WATCHDOG_TICK_MS = 2_000L
     /** How often the VAD-driven follow-up loop polls for trailing local silence. */
     private const val VAD_POLL_MS = 100L
+    /** When media was playing, wait this long after pausing it before the earcon, so the cue
+     *  lands in silence rather than racing the fade-out (other apps pause asynchronously). */
+    private const val EARCON_SETTLE_MS = 200L
     /** Pre-roll kept while gating the wire, so a follow-up's onset isn't clipped (24 kHz PCM16). */
     private const val GATE_PREROLL_MS = 300
     private const val MAX_GATE_PREROLL_BYTES = 24_000 * 2 * GATE_PREROLL_MS / 1000
@@ -91,6 +96,10 @@ object ConversationController {
     private var player: AudioPlayer? = null
     private var audioManager: AudioManager? = null
     private var deviceCallback: AudioDeviceCallback? = null
+    /** Transient audio-focus request held for the turn; pauses other media, abandoned on endTurn. */
+    private var focusRequest: AudioFocusRequest? = null
+    /** Whether media was playing when the turn began — gates the earcon settle delay. */
+    @Volatile private var mediaWasActive = false
     /** On-device VAD; created once (lazily) and reused across turns — reset, not rebuilt, per turn. */
     private var vad: SileroVad? = null
     /** True while VAD is gating the wire — set after a reply (idle/follow-up), cleared on speech. */
@@ -260,7 +269,13 @@ object ConversationController {
         // Start capturing immediately and buffer until the socket is ready (pre-roll), so words
         // spoken right after the wake word during the connect gap aren't clipped. The mic is hot
         // now, so cue the user audibly/visually here rather than waiting for session.created.
-        Earcon.playAcknowledge(context)
+        // routeAudio already requested transient audio focus (pausing other media); if media was
+        // playing, let it settle a beat so the chime lands in silence instead of racing the fade.
+        if (mediaWasActive) {
+            scope.launch { delay(EARCON_SETTLE_MS); if (active && turnId == myTurn) Earcon.playAcknowledge(context) }
+        } else {
+            Earcon.playAcknowledge(context)
+        }
         uiListening()
         val cap = AudioCapture(
             onPcm = { bytes ->
@@ -457,6 +472,10 @@ object ConversationController {
     private fun routeAudio(context: Context) {
         val am = context.getSystemService(AudioManager::class.java)
         audioManager = am
+        // Note whether media is playing (gates the earcon settle), then pause it for the turn via
+        // transient audio focus — before the comm-mode switch and the earcon, so the cue is heard.
+        mediaWasActive = am.isMusicActive
+        acquireMediaPause(am)
         am.mode = AudioManager.MODE_IN_COMMUNICATION
         selectBestRoute(am)
 
@@ -492,9 +511,41 @@ object ConversationController {
             deviceCallback?.let { runCatching { am.unregisterAudioDeviceCallback(it) } }
             runCatching { am.clearCommunicationDevice() }
             am.mode = AudioManager.MODE_NORMAL
+            // Abandon focus last, after restoring NORMAL mode, so paused media resumes cleanly.
+            abandonMediaPause(am)
         }
         deviceCallback = null
         audioManager = null
+        mediaWasActive = false
+    }
+
+    /**
+     * Pause other media for the turn via transient audio focus. GAIN_TRANSIENT (not MAY_DUCK) asks
+     * well-behaved media apps to **pause** (not duck); they resume when we abandon it at [endTurn].
+     * On a hard focus loss (e.g. an incoming call grabs audio) we end the turn rather than talk over it.
+     */
+    private fun acquireMediaPause(am: AudioManager) {
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attrs)
+            .setOnAudioFocusChangeListener { change ->
+                if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                    Log.i(TAG, "audio focus lost (interrupted) — ending turn")
+                    endTurn()
+                }
+            }
+            .build()
+        focusRequest = req
+        val res = am.requestAudioFocus(req)
+        Log.i(TAG, "media pause requested (focus res=$res, media was active=$mediaWasActive)")
+    }
+
+    private fun abandonMediaPause(am: AudioManager) {
+        focusRequest?.let { runCatching { am.abandonAudioFocusRequest(it) } }
+        focusRequest = null
     }
 
     private fun deviceTypeName(type: Int): String = when (type) {
