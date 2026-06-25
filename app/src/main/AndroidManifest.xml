@@ -23,6 +23,10 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Phase v0.9: briefly light the screen so the turn indicator is seen on a screen-off wake. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Phase v0.9: optional, opt-in "near me" origin injected into the session for the agent's
+         location-based reasoning. Platform LocationManager only (no Play Services). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- Phase 4: device-tool actions + webhook foreground server. Runtime perms are
          pre-granted (webhooks have no Activity to prompt from; in-app flow is Phase 6). -->

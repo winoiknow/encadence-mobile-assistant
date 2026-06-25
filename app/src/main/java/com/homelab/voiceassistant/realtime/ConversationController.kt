@@ -27,6 +27,7 @@ import com.homelab.voiceassistant.audio.SileroVad
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
+import com.homelab.voiceassistant.location.DeviceLocation
 import com.homelab.voiceassistant.tools.WebhookEndpoint
 import com.homelab.voiceassistant.ui.TurnActivity
 import com.homelab.voiceassistant.ui.TurnOverlay
@@ -243,6 +244,7 @@ object ConversationController {
         turnVad?.reset()
         gating = false
         gatePreRoll.clear(); gatePreRollBytes = 0
+        DeviceLocation.warm(context) // refresh the "near me" fix (opt-in); no-op if off/ungranted
         Earcon.ensureLoaded(context) // preload so the chime is ready when the mic goes hot
         active = true
         speaking = false
@@ -468,13 +470,20 @@ object ConversationController {
      * (VPN-aware) every turn, so roaming is handled. Token is included per the homelab choice.
      */
     private fun buildTurnContext(context: Context, instructions: String): String {
+        val parts = ArrayList<String>()
+        if (instructions.isNotBlank()) parts.add(instructions)
         val wh = WebhookConfig(context)
-        if (!wh.enabled) return instructions
-        val base = WebhookEndpoint.baseUrl(context, wh.port) ?: return instructions
-        val device = "Phone device-tools endpoint for this session: $base " +
-            "(POST /tool/{lookup_contact|place_call|send_sms|music_control|navigate}, " +
-            "header 'Authorization: Bearer ${wh.token}')."
-        return if (instructions.isBlank()) device else "$instructions\n\n$device"
+        if (wh.enabled) {
+            WebhookEndpoint.baseUrl(context, wh.port)?.let { base ->
+                parts.add(
+                    "Phone device-tools endpoint for this session: $base " +
+                        "(POST /tool/{lookup_contact|place_call|send_sms|music_control|navigate}, " +
+                        "header 'Authorization: Bearer ${wh.token}').",
+                )
+            }
+        }
+        DeviceLocation.contextLine(context)?.let { parts.add(it) } // opt-in "near me" origin
+        return parts.joinToString("\n\n")
     }
 
     /** Spoken closers that end a turn immediately (matched case-insensitively in the transcript). */

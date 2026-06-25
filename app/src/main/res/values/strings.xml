@@ -83,4 +83,10 @@
     <string name="vad_followup_hint">After a reply, keep listening this long for a follow-up before closing (silence only; speech keeps it open).</string>
     <string name="vad_hangover_label">Speech hangover: %d ms</string>
     <string name="vad_hangover_hint">Keep treating the stream as speech this long after the last detected speech; bridges brief pauses.</string>
+
+    <string name="location_section">Location</string>
+    <string name="location_subtitle">Share your location with the assistant so it can answer \"near me\" / nearby-place and recommendation requests. Sent to your server each session only while on. Off by default.</string>
+    <string name="location_share">Share my location with the assistant</string>
+    <string name="location_precise">Precise location (off ≈ 1 km)</string>
+    <string name="location_grant">Grant location permission</string>
 </resources>
