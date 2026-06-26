@@ -28,6 +28,7 @@ import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.location.DeviceLocation
+import com.homelab.voiceassistant.tools.ToolRouter
 import com.homelab.voiceassistant.tools.WebhookEndpoint
 import com.homelab.voiceassistant.ui.TurnActivity
 import com.homelab.voiceassistant.ui.TurnOverlay
@@ -38,6 +39,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** Why a turn was started — useful for logging and, later, UI/behavior differences. */
 enum class TurnReason { ASSIST_GESTURE, WAKE_WORD }
@@ -345,7 +348,9 @@ object ConversationController {
                 if (isCloserPhrase(text)) {
                     Log.i(TAG, "closer phrase detected — ending turn now")
                     endTurn()
+                    return
                 }
+                maybeDeterministicAction(context, text)
             }
 
             override fun onSpeechStarted() {
@@ -484,6 +489,42 @@ object ConversationController {
         }
         DeviceLocation.contextLine(context)?.let { parts.add(it) } // opt-in "near me" origin
         return parts.joinToString("\n\n")
+    }
+
+    /**
+     * Deterministic on-device intent shortcut: when the transcript is a clear one-shot "call X" /
+     * "text X saying Y" and X resolves to exactly one contact, fire the action on-device instead of
+     * waiting on the agent to emit the webhook (which has been unreliable). The agent keeps running
+     * in parallel; [ToolRouter]'s dedupe guard stops a double call/text if it also fires. Ambiguous
+     * or unresolvable names (and any non-one-shot request) fall through to the agent untouched.
+     */
+    private fun maybeDeterministicAction(context: Context, transcript: String) {
+        if (!WebhookConfig(context).deterministicIntents) return
+        val intent = VoiceIntentParser.parse(transcript) ?: return
+        val app = context.applicationContext
+        scope.launch {
+            val router = ToolRouter(app)
+            when (intent) {
+                is VoiceIntent.Call -> {
+                    val c = router.uniqueContact(intent.name)
+                    if (c == null) {
+                        Log.i(TAG, "deterministic call: '${intent.name}' not a unique contact — leaving to agent")
+                        return@launch
+                    }
+                    Log.i(TAG, "deterministic place_call: '${intent.name}' -> ${c.name}")
+                    router.handle("place_call", buildJsonObject { put("number", c.number) })
+                }
+                is VoiceIntent.Sms -> {
+                    val c = router.uniqueContact(intent.name)
+                    if (c == null) {
+                        Log.i(TAG, "deterministic send_sms: '${intent.name}' not a unique contact — leaving to agent")
+                        return@launch
+                    }
+                    Log.i(TAG, "deterministic send_sms: '${intent.name}' -> ${c.name}")
+                    router.handle("send_sms", buildJsonObject { put("to", c.number); put("body", intent.body) })
+                }
+            }
+        }
     }
 
     /** Spoken closers that end a turn immediately (matched case-insensitively in the transcript). */

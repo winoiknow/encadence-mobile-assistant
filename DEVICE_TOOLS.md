@@ -48,7 +48,12 @@ skill against; the Android side implements exactly these endpoints.
 // response
 { "ok": true, "matches": [ { "name": "Mom", "number": "+15551234567", "type": "mobile" } ] }
 ```
-Returns 0+ matches so Hermes can disambiguate verbally before calling.
+Returns 0+ matches so Hermes can disambiguate verbally before calling. Matching is exact-substring
+first; if that finds nothing it falls back to **fuzzy/phonetic** matching (edit-distance + Soundex,
+length-weighted toward distinctive surnames) so an STT misspelling — e.g. `"Philip Zaprazelka"` for
+contact *Phillip Zaprzalka* — still surfaces the right person as a candidate. This fuzziness is
+**scoped to `lookup_contact` only**: `place_call`/`send_sms` resolve names exactly, so a loose guess
+never auto-dials or auto-texts the wrong person — fall back to `lookup_contact` to disambiguate.
 
 ### 2. `place_call` — start a phone call
 `POST /tool/place_call`
@@ -85,6 +90,22 @@ Returns 0+ matches so Hermes can disambiguate verbally before calling.
 // response
 { "ok": true }
 ```
+
+## Deterministic on-device intent shortcut
+
+Independently of the agent, the phone watches each turn's transcript for a **clear one-shot command**
+and fires the action itself — so a call/text still happens even if the agent fails to emit the tool:
+
+- **"call NAME"** (also *phone / dial / ring*) → `place_call`.
+- **"text NAME saying BODY"** (also *message NAME …*, *send a message to NAME that …*, *NAME: BODY*)
+  → `send_sms` with the inline body.
+
+It only fires when **NAME resolves to exactly one contact** (exact resolver — labels/possessives
+tolerated, but no fuzzy guessing on a destructive action); ambiguous, unresolvable, or multi-step
+requests ("send a text to NAME" with no body) fall through to the agent untouched. The cancel-window
+still applies. If both the device and the agent fire the same action, a **dedupe guard** (8 s, by
+resolved number) suppresses the duplicate, so there's no double call/text. Controlled by
+`WebhookConfig.deterministicIntents` (on by default).
 
 ## Health
 
