@@ -72,6 +72,10 @@ never auto-dials or auto-texts the wrong person — fall back to `lookup_contact
 // response
 { "ok": true, "to": "+15551234567" }
 ```
+**Transport is classic SMS/MMS, never RCS.** Android exposes no third-party API to send RCS (it's
+internal to Google Messages / carrier clients), and on a Google-free GrapheneOS build RCS generally
+isn't provisioned at all. Sending into a thread that was previously RCS therefore appears as an
+SMS/MMS message and the messaging app may downgrade that thread to SMS — expected, not a fault.
 
 ### 4. `music_control` — control media playback
 `POST /tool/music_control`
