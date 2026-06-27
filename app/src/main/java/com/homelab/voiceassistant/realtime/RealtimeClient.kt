@@ -98,30 +98,33 @@ class RealtimeClient(
         }
     }
 
-    /** Configure the session: PCM16 in/out, server-side VAD turn detection. */
-    fun sendSessionUpdate(instructions: String, voice: String) {
+    /**
+     * Advertise our wire audio format so the server resamples correctly. The s2s server defaults an
+     * unspecified input rate to its 16 kHz pipeline rate — but we send 24 kHz PCM, so without this
+     * the server misreads our audio at 16 kHz (a ~1.5x pitch/speed shift that wrecks STT/VAD and
+     * collapses speaker-ID scores). Declaring `audio/pcm @ [sampleRate]` makes the server resample
+     * [sampleRate]->16 kHz. Mirrors the Linux agent's non-native path; the server deep-merges this
+     * partial update, so the server-owned persona/voice/tools and turn_detection are preserved.
+     * Sent once right after connect, before any audio. The server ACKs with `session.updated`.
+     */
+    fun sendSessionUpdate(sampleRate: Int = 24_000) {
         val session = buildJsonObject {
             put("type", "realtime")
-            put("instructions", instructions)
             putJsonObject("audio") {
                 putJsonObject("input") {
-                    put("format", "pcm16")
-                    putJsonObject("turn_detection") { put("type", "server_vad") }
+                    putJsonObject("format") { put("type", "audio/pcm"); put("rate", sampleRate) }
                 }
                 putJsonObject("output") {
-                    put("format", "pcm16")
-                    if (voice.isNotBlank()) put("voice", voice)
+                    putJsonObject("format") { put("type", "audio/pcm"); put("rate", sampleRate) }
                 }
             }
-            putJsonArray("tools") { } // populated in Phase 4
-            put("tool_choice", "auto")
         }
         val msg = buildJsonObject {
             put("type", "session.update")
             put("session", session)
         }
         ws?.send(json.encodeToString(JsonObject.serializer(), msg))
-        Log.i(TAG, "sent session.update")
+        Log.i(TAG, "sent session.update (audio format pcm@${sampleRate}Hz)")
     }
 
     /** Append a base64 PCM16 (24 kHz) frame. With server_vad no manual commit is needed. */

@@ -81,6 +81,17 @@ object ConversationController {
     /** Bundled official Silero VAD v5 model. */
     private const val VAD_ASSET = "vad/silero_vad.onnx"
 
+    /** Wire rate of the audio we stream to the server — MUST match [AudioCapture]'s outRate (24 kHz).
+     *  Advertised to the server via session.update so it resamples to its 16 kHz pipeline instead of
+     *  misreading our audio at 16 kHz. */
+    private const val SEND_SAMPLE_RATE = 24_000
+
+    /** A/B switches for the capture DSP that feeds the server's speaker-ID. AEC stays on
+     *  unconditionally (barge-in); NS+AGC default off because they degrade the voiceprint. Set both
+     *  true to rebuild the old all-effects-on path for comparison. */
+    private const val VOICE_EFFECTS_NS = true
+    private const val VOICE_EFFECTS_AGC = true
+
     /**
      * Preferred communication-route devices, best first. External headsets (which carry their own
      * mic) win over the phone's own transducers; among built-ins the loudspeaker beats the earpiece
@@ -132,6 +143,10 @@ object ConversationController {
     @Volatile private var sessionStatus: TextView? = null
     /** True once the first audio delta of the current response has played — flips Thinking→Speaking. */
     @Volatile private var audioStarted = false
+    /** Guards against double user-context injection: onSessionReady fires on both session.created and
+     *  the session.updated ACK to our format update. Reset per connection in onConnected, so a
+     *  reconnect still re-injects context once (LAN<->VPN roam). */
+    @Volatile private var contextSent = false
     /** Post-turn wake-suppression window (read from WakeConfig at turn start). */
     @Volatile private var refractoryMs = WakeConfig.DEFAULT_REFRACTORY_MS
     private var reason: TurnReason = TurnReason.ASSIST_GESTURE
@@ -311,22 +326,33 @@ object ConversationController {
             },
             // 16 kHz tap feeds the VAD; null when VAD is off so the resampler isn't even built.
             onPcm16k = turnVad?.let { v -> { samples: ShortArray, n: Int -> v.accept(samples, n) } },
+            // A/B toggle for speaker-ID: NS+AGC off (default) preserves the voiceprint for the
+            // server's speaker embedder; flip both to true to restore the old all-effects-on path.
+            enableNoiseSuppressor = VOICE_EFFECTS_NS,
+            enableAutomaticGainControl = VOICE_EFFECTS_AGC,
         )
         capture = cap
         cap.start(scope)
 
         val callbacks = object : RealtimeClient.Callbacks {
             override fun onConnected() {
-                // This speech2speech server auto-configures the session on connect (it owns the
-                // agent instructions/voice) and rejects a client session.update as an unknown
-                // event. So we send nothing here and wait for session.created before capturing.
+                // Advertise our 24 kHz wire format before any audio. The server owns the persona/
+                // voice/tools, but it does NOT infer our input rate — left unset it assumes its
+                // 16 kHz pipeline rate and misreads our 24 kHz audio (~1.5x pitch shift, which
+                // tanks STT/VAD and speaker-ID). The server deep-merges this and ACKs session.updated.
+                contextSent = false // new connection: re-inject context once on the next ready
+                client?.sendSessionUpdate(SEND_SAMPLE_RATE)
             }
 
             override fun onSessionReady() {
                 // Layer the user's standing context + this device's current webhook endpoint on top
-                // of the server-side persona before any audio. Re-sent on every (re)connect, so a
+                // of the server-side persona before any audio. Once per connection: this fires on
+                // both session.created and our session.updated ACK, but re-fires per (re)connect so a
                 // mid-session roam (LAN <-> VPN) re-advertises the now-reachable address.
-                client?.sendUserContext(buildTurnContext(context, serverConfig.instructions))
+                if (!contextSent) {
+                    client?.sendUserContext(buildTurnContext(context, serverConfig.instructions))
+                    contextSent = true
+                }
                 // Capture has been buffering since startTurn; flush the pre-roll and stream live.
                 // Idempotent, so a backoff reconnect (onSessionReady again) is harmless.
                 capture?.goLive()
