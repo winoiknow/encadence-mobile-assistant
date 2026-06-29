@@ -30,6 +30,16 @@ class WakeConfig(context: Context) {
         get() = prefs.getString(KEY_CUSTOM, null)
         set(v) = prefs.edit().putString(KEY_CUSTOM, v).apply()
 
+    /**
+     * Original display name of the imported custom model (the picked filename or URL leaf), kept
+     * for the Settings UI. The file itself is stored under the generic [WakeModelStore.CUSTOM_NAME],
+     * so this is the only record of what the user actually loaded. Null if never imported, or if the
+     * active model predates this field (imported before it existed).
+     */
+    var customLabel: String?
+        get() = prefs.getString(KEY_CUSTOM_LABEL, null)
+        set(v) = prefs.edit().putString(KEY_CUSTOM_LABEL, v).apply()
+
     var threshold: Float
         get() = prefs.getFloat(KEY_THRESHOLD, DEFAULT_THRESHOLD)
         set(v) = prefs.edit().putFloat(KEY_THRESHOLD, v).apply()
@@ -97,6 +107,7 @@ class WakeConfig(context: Context) {
         private const val KEY_MODE = "mode"
         private const val KEY_BUILTIN = "builtin"
         private const val KEY_CUSTOM = "custom"
+        private const val KEY_CUSTOM_LABEL = "custom_label"
         private const val KEY_THRESHOLD = "threshold"
         private const val KEY_TRIGGER_FRAMES = "trigger_frames"
         private const val KEY_REFRACTORY_MS = "refractory_ms"

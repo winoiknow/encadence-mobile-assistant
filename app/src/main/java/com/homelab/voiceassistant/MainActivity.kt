@@ -51,7 +51,10 @@ class MainActivity : AppCompatActivity() {
     private var netCallback: ConnectivityManager.NetworkCallback? = null
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) importCustom { store.importFromUri(uri, displayName(uri)) }
+        if (uri != null) {
+            val name = displayName(uri)
+            importCustom(name) { store.importFromUri(uri, name) }
+        }
     }
 
     // Phase 6: runtime-permission and role requests for the setup checklist. Both just refresh
@@ -141,7 +144,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.importUrl).setOnClickListener {
             val u = url.text.toString().trim()
             if (u.isEmpty()) { toast("Enter a model URL first"); return@setOnClickListener }
-            importCustom { store.downloadFromUrl(u) }
+            importCustom(urlLeaf(u)) { store.downloadFromUrl(u) }
         }
         findViewById<Button>(R.id.pickFile).setOnClickListener {
             pickFile.launch(arrayOf("*/*"))
@@ -331,8 +334,12 @@ class MainActivity : AppCompatActivity() {
         return pm.isIgnoringBatteryOptimizations(packageName)
     }
 
-    /** Run an import on a background thread; on success switch to custom mode and reload. */
-    private fun importCustom(action: () -> WakeModelStore.ImportResult) {
+    /**
+     * Run an import on a background thread; on success switch to custom mode and reload. [label] is
+     * the user-facing name of the model (picked filename or URL leaf), persisted for the status line
+     * since the file itself is stored under the generic [WakeModelStore.CUSTOM_NAME].
+     */
+    private fun importCustom(label: String?, action: () -> WakeModelStore.ImportResult) {
         toast(getString(R.string.wake_importing))
         Thread {
             val result = action()
@@ -340,6 +347,7 @@ class MainActivity : AppCompatActivity() {
                 if (result.ok) {
                     wake.mode = WakeConfig.MODE_CUSTOM
                     wake.customName = WakeModelStore.CUSTOM_NAME
+                    wake.customLabel = label
                     findViewById<RadioGroup>(R.id.wakeMode).check(R.id.rbCustom)
                     refreshWakeStatus()
                     if (wake.enabled) WakeWordService.reload(this)
@@ -353,14 +361,32 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshWakeStatus() {
         val status = findViewById<TextView>(R.id.wakeStatus)
-        val hasCustom = wake.customName != null
-        status.text = getString(if (hasCustom) R.string.wake_custom_active else R.string.wake_no_custom)
+        if (wake.customName == null) {
+            status.text = getString(R.string.wake_no_custom)
+            return
+        }
+        // Show what's actually loaded: the original name (if recorded), plus size + import date read
+        // off the stored file so the line reflects the real on-disk model, not just a saved flag.
+        val name = wake.customLabel ?: getString(R.string.wake_custom_unnamed)
+        val file = java.io.File(store.customDir, WakeModelStore.CUSTOM_NAME)
+        status.text = if (file.exists()) {
+            val kb = (file.length() + 512) / 1024
+            val date = android.text.format.DateFormat.getDateFormat(this).format(java.util.Date(file.lastModified()))
+            getString(R.string.wake_custom_active_named, name, kb, date)
+        } else {
+            // Flagged custom but the file is gone (cleared data / failed copy) — surface it.
+            getString(R.string.wake_custom_missing, name)
+        }
     }
 
     private fun displayName(uri: Uri): String? =
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
+
+    /** Best-effort human name for a model URL: the last non-empty path segment. */
+    private fun urlLeaf(url: String): String? =
+        url.substringBefore('?').trimEnd('/').substringAfterLast('/').ifBlank { null }
 
     /** Reflect the location share/permission state in the Location section status line. */
     private fun refreshLocationStatus() {

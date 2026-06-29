@@ -71,6 +71,9 @@
     <string name="wake_imported">Custom model imported</string>
     <string name="wake_no_custom">No custom model imported yet</string>
     <string name="wake_custom_active">Custom model active</string>
+    <string name="wake_custom_unnamed">custom.onnx</string>
+    <string name="wake_custom_active_named">Active: %1$s · %2$d KB · loaded %3$s</string>
+    <string name="wake_custom_missing">Custom “%1$s” selected, but the model file is missing — re-import it.</string>
     <string name="wake_debounce_label">Debounce (consecutive frames): %d</string>
     <string name="wake_debounce_hint">Higher rejects brief background spikes; slightly slower to fire.</string>
     <string name="wake_refractory_label">Post-turn settle: %d ms</string>
