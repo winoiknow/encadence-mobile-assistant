@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.util.Log
+import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -19,6 +20,8 @@ class AudioPlayer(private val rate: Int = 24_000) {
     @Volatile private var running = false
     /** Total PCM16 frames handed to playback since start/flush; compared to the playout head. */
     @Volatile private var enqueuedFrames = 0L
+    /** Loudness of each short slice of queued audio, keyed by the frame at which that slice ends. */
+    private val levels = ConcurrentLinkedDeque<Pair<Long, Float>>()
 
     fun start() {
         if (running) return
@@ -59,8 +62,24 @@ class AudioPlayer(private val rate: Int = 24_000) {
 
     fun write(pcm: ByteArray) {
         if (running) {
-            queue.offer(pcm)
+            val start = enqueuedFrames
             enqueuedFrames += pcm.size / 2 // PCM16 mono: 2 bytes per frame
+            val slice = rate / 40 * 2 // 25 ms
+            for (from in pcm.indices step slice) {
+                val to = minOf(from + slice, pcm.size)
+                levels.add(start + to / 2 to PcmUtil.rms(pcm.copyOfRange(from, to)))
+            }
+            queue.offer(pcm)
+        }
+    }
+
+    /** RMS loudness of the audio coming out of the speaker right now (0 when nothing is playing). */
+    fun levelNow(): Float {
+        val head = runCatching { track?.playbackHeadPosition?.toLong() }.getOrNull() ?: return 0f
+        while (true) {
+            val first = levels.peekFirst() ?: return 0f
+            if (first.first > head) return first.second
+            levels.pollFirst()
         }
     }
 
@@ -79,6 +98,7 @@ class AudioPlayer(private val rate: Int = 24_000) {
     /** Barge-in: discard everything pending so the user can interrupt immediately. */
     fun flush() {
         queue.clear()
+        levels.clear()
         track?.let {
             it.pause()
             it.flush() // resets the playback head position to 0

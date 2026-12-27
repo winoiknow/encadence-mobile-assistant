@@ -633,6 +633,19 @@ Delivered after v0.8.0, outside the original phases:
   server assumed 16 kHz and misread the audio, which collapsed speaker-ID scores.
 - **Custom wake model details:** Settings shows the loaded model's name, size, and load date.
 
+### After v0.9.0-rc1
+
+- **Turn UI rebuilt around `TurnUi`:** one full view (`TurnActivity`) and one floating orb
+  (`OrbOverlay`) replace the Phase 5/7 `TurnOverlay`, `WaveformView` and in-session card. The assist
+  session now only starts the turn and closes, so a turn outlives it and can shrink over other apps.
+- **Silence window:** 20 s while shrunk or while an app is waiting to open; the normal follow-up
+  window otherwise.
+- **`show_map` / `open_url`**, with `navigate` moved to the same announce, open and shrink flow.
+- **Typing:** a user `conversation.item.create` plus `response.create`. Measured server behaviour: a
+  `response.create` during a reply is refused (`conversation_already_has_active_response`), and one
+  sent right after `response.cancel` completes empty. So the client cancels, waits for
+  `response.done`, pauses 750 ms (500 ms was reliable), then sends.
+
 ---
 
 ## Cross-cutting concerns (apply across all phases)

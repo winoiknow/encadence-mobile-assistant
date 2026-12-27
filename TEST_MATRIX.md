@@ -22,7 +22,7 @@ install; every row should pass before cutting a release. Fill the **Result** col
 | A4 | Assistant role + VIS | Settings → Digital assistant app → select this app | Setup checklist shows assistant **bound**; `settings get secure voice_interaction_service` returns this app's component (not empty) | |
 | A5 | Mic/contacts/phone/SMS permissions | Grant via in-app flow | All required runtime permissions granted; no adb grants needed | |
 | A6 | Battery unrestricted | Settings → "Allow unrestricted battery use" | `dumpsys deviceidle whitelist \| grep $PKG` present / `isIgnoringBatteryOptimizations` true | |
-| A7 | Overlay permission | Grant "Display over other apps" | `Settings.canDrawOverlays` true (needed for TurnOverlay + cancel window) | |
+| A7 | Overlay permission | Grant "Display over other apps" | `Settings.canDrawOverlays` true (needed for the full view, orb + cancel window) | |
 
 ---
 
@@ -96,6 +96,11 @@ for off-LAN use the WireGuard overlay IP. USB shortcut: `adb forward tcp:18767 t
 | F8 | navigate | `POST /tool/navigate {"destination":"…"}` | Maps app (Organic Maps/OsmAnd) opens to route; `{"ok":true}` | |
 | F9 | Bad tool / JSON | unknown tool / malformed body | `404` / `400` | |
 | F10 | Dynamic endpoint | Roam LAN↔VPN, start a turn | Injected base URL reflects the reachable IP (`(via LAN)`/`(via VPN)`) | |
+| F11 | Open map / web page | `show_map` / `open_url` during a conversation | Card counts down 3 s; app opens; assistant shrinks to the orb and the conversation continues | |
+| F12 | Orb gestures | Tap, hold, drag the orb | Expands; ends the turn; moves. The app beneath stays usable | |
+| F13 | Orb quiet limit | Shrink, then stay silent after a reply | White ring empties and the turn ends after 20 s | |
+| F14 | Open while locked | `show_map` / `open_url` on a locked phone | Returns `waiting_for_unlock`; card opens the app after unlocking; conversation text stays hidden | |
+| F15 | Unsafe link | `open_url` with `intent://x` or `https://user@host` | `ok:false`, nothing opens | |
 
 ---
 

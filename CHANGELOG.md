@@ -4,6 +4,28 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Full-screen assistant view** with a live waveform, the conversation text, and Stop, used for both
+  the wake word and the assist gesture. The text is hidden while the phone is locked.
+- **Floating orb:** shrink the assistant and keep talking while using another app. Tap to expand, hold
+  to end, drag to move. A bubble shows the reply, and a ring counts down 20 s of quiet before it ends.
+- **Type instead of talking** from the full view. The mic pauses while you type, a message sent during
+  a reply cuts it off, and the answer is spoken and shown.
+- **`show_map` and `open_url` device tools.** These and `navigate` announce the app with a cancel
+  countdown and then shrink the assistant to the orb. On a locked phone they wait for an unlock.
+
+### Changed
+
+- The waveform follows audible playback, and gets taller, tighter and faster with louder audio.
+- "Speaking" now lasts until the reply finishes playing, not until the server finishes sending it.
+- Thinking is purple instead of amber.
+- A conversation ends if the server closes the connection, instead of appearing to keep listening.
+
+---
+
 ## [0.9.0-rc1] — 2026-12-26
 
 ### Added
