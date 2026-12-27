@@ -262,7 +262,6 @@ object ConversationController {
         turnVad?.reset()
         gating = false
         gatePreRoll.clear(); gatePreRollBytes = 0
-        DeviceLocation.warm(context) // refresh the "near me" fix (opt-in); no-op if off/ungranted
         Earcon.ensureLoaded(context) // preload so the chime is ready when the mic goes hot
         active = true
         speaking = false
@@ -271,6 +270,10 @@ object ConversationController {
         lastActivityMs = SystemClock.elapsedRealtime()
         this.reason = reason
         val myTurn = ++turnId
+        contextSent = false // new socket this turn; onConnected resets it again on each reconnect
+        // Refresh the "near me" fix (opt-in; no-op if off/ungranted). A cold fix can take tens of
+        // seconds, long after the context went out, so forward it to the session when it lands.
+        DeviceLocation.warm(context) { sendLocationUpdate(context, myTurn) }
 
         // Any failure during setup (audio routing, player, socket) must release the mic and reset
         // state so the wake-word loop recovers — never leave the arbiter latched.
@@ -406,6 +409,7 @@ object ConversationController {
                 speaking = false
                 responseInFlight = false
                 touch()
+                sendLocationUpdate(context, myTurn) // a fix that landed mid-response was held back
                 uiListening()
                 if (reason != TurnReason.WAKE_WORD) return
                 // Enter the idle/follow-up phase: gate the wire so background noise can't reach the
@@ -492,6 +496,18 @@ object ConversationController {
         runCatching { restoreAudioRoute() }
         // Release the mic but hold off wake detection for the settle window (anti false-wake loop).
         MicArbiter.endExclusive(refractoryMs)
+    }
+
+    /**
+     * Give the live session a newer location than the one in its opening context, if there is one.
+     * Held back while a response is streaming (retried from onResponseDone). Synchronized because
+     * the location callback (main thread) and socket callbacks can both get here.
+     */
+    @Synchronized
+    private fun sendLocationUpdate(context: Context, turn: Int) {
+        if (!active || turnId != turn || !contextSent || responseInFlight) return
+        val c = client ?: return
+        DeviceLocation.updateLine(context)?.let { c.sendUserContext(it) }
     }
 
     /**

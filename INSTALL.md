@@ -123,8 +123,9 @@ app injects your current position into the session context **each turn**.
   "Precise location" off (the default) rounds to **~1 km** before sending; on sends full precision.
   Coordinates are never written to disk or logs (logs show only precision/age/accuracy).
 - **Google-free:** uses the platform location providers only (no Play Services). Indoors with GPS
-  cold and network-location disabled, there may be no fix to share until you get one outdoors; the
-  first turn after enabling may have no fix (the app warms one in the background for the next turn).
+  cold and network-location disabled, there may be no fix to share until you get one outdoors. Each
+  turn starts with the last known position (up to 4 h old, flagged to the agent as possibly outdated
+  past 15 min) and requests a fresh fix, which is sent mid-conversation if it arrives in time.
 - Reverse-geocoding and place search happen **server-side** (on your agent), not on the phone.
 
 ---

@@ -20,6 +20,10 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ### Changed
 
+- **Location sharing no longer misses the first turn after idle.** A fresh fix that lands after the
+  opening context is now sent to the live session (held until any streaming reply finishes), and a
+  last-known fix up to 4 h old is sent flagged as possibly outdated; previously anything older than
+  15 min was dropped and late fixes only helped the next turn.
 - **Capture DSP is now configurable.** `AudioCapture` gained `enableNoiseSuppressor` /
   `enableAutomaticGainControl` flags (driven by `VOICE_EFFECTS_NS` / `VOICE_EFFECTS_AGC` in
   `ConversationController`) so the platform voice effects can be A/B'd against speaker-ID.

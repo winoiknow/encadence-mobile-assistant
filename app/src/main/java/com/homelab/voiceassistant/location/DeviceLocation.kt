@@ -16,26 +16,36 @@ import com.homelab.voiceassistant.config.LocationConfig
  * only — never Play Services / FusedLocationProviderClient — to keep the Google-free posture, so it
  * works on a deGoogled GrapheneOS device.
  *
- * [warm] fires a fresh fix asynchronously (cached for this/next turn); [contextLine] returns the
- * freshest available fix formatted for session injection (coarse-rounded unless precise is on), or
- * null when sharing is off, permission is missing, or there's no recent fix. Reverse-geocoding /
+ * [warm] fires a fresh fix asynchronously; [contextLine] returns the freshest available fix formatted
+ * for session injection (coarse-rounded unless precise is on, flagged when it may be outdated), or
+ * null when sharing is off, permission is missing, or there's no usable fix. A cold fix often lands
+ * after the context went out, so [updateLine] supplies it later in the turn. Reverse-geocoding /
  * POI search is intentionally left to the agent (the on-device Geocoder is typically absent on a
  * Google-free build), so we only ever emit coordinates + accuracy + age.
  */
 object DeviceLocation {
     private const val TAG = "DeviceLocation"
     /** Never inject a fix older than this. */
-    private const val MAX_AGE_MS = 15 * 60_000L
+    private const val MAX_AGE_MS = 4 * 60 * 60_000L
+    /** Past this age a fix is still injected, but flagged to the agent as possibly outdated. */
+    private const val STALE_AGE_MS = 15 * 60_000L
+    /** A mid-turn update must be at least this much newer than what the agent already has. */
+    private const val MIN_UPDATE_GAIN_MS = 60_000L
 
     data class Fix(val lat: Double, val lon: Double, val accuracyM: Float, val atElapsedMs: Long) {
         fun ageMs() = SystemClock.elapsedRealtime() - atElapsedMs
     }
 
     @Volatile private var cached: Fix? = null
+    /** The fix the current session was last given (null = none); baseline for [updateLine]. */
+    @Volatile private var lastInjected: Fix? = null
 
-    /** Kick off a fresh fix (async) to warm the cache. Non-blocking; safe to call every turn. */
+    /**
+     * Kick off a fresh fix (async) to warm the cache; [onFix] runs on the main thread if one
+     * arrives. Non-blocking; safe to call every turn.
+     */
     @SuppressLint("MissingPermission") // guarded by permitted()
-    fun warm(context: Context) {
+    fun warm(context: Context, onFix: () -> Unit = {}) {
         val app = context.applicationContext
         if (!shareEnabled(app) || !permitted(app)) return
         val lm = app.getSystemService(LocationManager::class.java) ?: return
@@ -45,23 +55,44 @@ object DeviceLocation {
                 if (loc != null) {
                     cached = loc.toFix()
                     Log.i(TAG, "fix updated (±${loc.accuracy}m via $provider)")
+                    onFix()
                 }
             }
         }.onFailure { Log.w(TAG, "getCurrentLocation failed: ${it.message}") }
     }
 
-    /** A session-context line for the agent, or null if unavailable/disabled. */
+    /** A session-context line for the agent, or null if unavailable/disabled. Call once per connection. */
     fun contextLine(context: Context): String? {
         val app = context.applicationContext
-        val cfg = LocationConfig(app)
-        val fix = best(app) ?: run {
-            if (cfg.enabled) Log.i(TAG, "no fix to inject (permitted=${permitted(app)}, cached=${cached != null})")
+        val fix = best(app)
+        lastInjected = fix
+        if (fix == null) {
+            if (shareEnabled(app)) Log.i(TAG, "no fix to inject (permitted=${permitted(app)}, cached=${cached != null})")
             return null
         }
+        return format(app, fix)
+    }
+
+    /** A replacement line when a meaningfully newer fix than the session has is available, else null. */
+    fun updateLine(context: Context): String? {
+        val app = context.applicationContext
+        val fix = best(app) ?: return null
+        val prev = lastInjected
+        if (prev != null && fix.atElapsedMs - prev.atElapsedMs < MIN_UPDATE_GAIN_MS) return null
+        lastInjected = fix
+        return "Location update (supersedes any earlier user location). " + format(app, fix)
+    }
+
+    private fun format(context: Context, fix: Fix): String {
+        val cfg = LocationConfig(context)
         // Privacy: log precision/age/accuracy only — never the coordinates.
         Log.i(TAG, "injecting location (precise=${cfg.precise}, age=${fix.ageMs() / 60_000L}min, ±${fix.accuracyM.toInt()}m)")
         val ageMin = fix.ageMs() / 60_000L
-        val age = if (ageMin <= 0L) "just now" else "$ageMin min ago"
+        val age = when {
+            ageMin <= 0L -> "just now"
+            ageMin < 60L -> "$ageMin min ago"
+            else -> "${ageMin / 60L} h ${ageMin % 60L} min ago"
+        }
         val coords: String
         val acc: String
         if (cfg.precise) {
@@ -71,8 +102,13 @@ object DeviceLocation {
             coords = "lat %.2f, lon %.2f".format(round2(fix.lat), round2(fix.lon))
             acc = "approximate (~1 km)"
         }
+        val trust = if (fix.ageMs() > STALE_AGE_MS) {
+            "This is the last known position and may be outdated — the user may have moved since; say so if it matters"
+        } else {
+            "Treat as the user's current position"
+        }
         return "User location (origin for \"near me\", nearby-place, recommendation, and directions " +
-            "requests): $coords, $acc, fix $age. Treat as the user's current position — reverse-geocode " +
+            "requests): $coords, $acc, fix $age. $trust. Reverse-geocode " +
             "or search around it as needed; for navigation pass the chosen destination to the navigate tool."
     }
 
