@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Phase 0 baseline. Network is declared now (GrapheneOS also exposes a per-app
          Network toggle, granted by default). Mic/telephony/SMS/contacts/location
@@ -38,6 +39,10 @@
     <!-- Phase 5 (UI): floating turn-status overlay (waveform) shown over any app during a turn.
          "Display over other apps" — granted by the user in Settings (Phase 6 onboarding). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Scanning the tools server's pairing QR code; asked for only when scanning. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Package visibility (Android 11+) for navigation intents -->
     <queries>
@@ -127,7 +132,7 @@
             android:exported="false">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Local webhook receiver for assistant device actions on the LAN" />
+                android:value="Lets the user's own assistant server run device actions, by local webhook or a kept-open connection" />
         </service>
 
         <!-- Phase 5: restore services after reboot (mic FGS is restored via the assistant
@@ -140,5 +145,10 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- The QR scanner library fixes this screen to landscape; follow the phone instead. -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="unspecified"
+            tools:replace="android:screenOrientation" />
     </application>
 </manifest>

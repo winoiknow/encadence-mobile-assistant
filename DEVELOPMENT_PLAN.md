@@ -646,6 +646,18 @@ Delivered after v0.8.0, outside the original phases:
   sent right after `response.cancel` completes empty. So the client cancels, waits for
   `response.done`, pauses 750 ms (500 ms was reliable), then sends.
 
+### Device tools server (in progress)
+
+`DeviceChannel` keeps a WebSocket open to the separate Device-Tools-Server project, whose
+`PROTOCOL.md` is the contract. `WebhookService` hosts either it or the webhook server. Pairing, the
+yellow badge and voice requests (map, text, call) work on a Pixel 8 Pro over 5G with the VPN on. Still
+to do: changing networks, long sleep, no VPN, then client certificates (mTLS), which turn the badge
+green.
+
+**Background launch refused:** on Android 17 one wake-word turn got `BAL_BLOCK` for `TurnActivity`
+although "Display over other apps" was granted and an earlier launch had been allowed for that reason.
+The cause is unknown. `startActivity` reports nothing, so `TurnUi` checks that the view appeared.
+
 ---
 
 ## Cross-cutting concerns (apply across all phases)

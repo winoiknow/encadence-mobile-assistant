@@ -6,6 +6,27 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Device tools through a tools server.** The phone connects out over an encrypted connection, so
+  actions work away from home without a VPN. Pair by scanning a QR code or typing a code, in Settings
+  under Device tools. The webhook stays the default.
+- **Protection badge** in the assistant view, showing how the conversation and phone actions are
+  protected. Tap it for details.
+- Unit tests for the tools server connection, pairing and the badge.
+
+### Changed
+
+- With a tools server, the agent gets a code that is new for each conversation instead of the phone's
+  address and token.
+- New camera permission, asked for only when scanning a pairing code.
+
+### Fixed
+
+- After a wake word, Android sometimes refused to open the assistant view, leaving a conversation with
+  nothing on screen. The app now notices, shows the orb and tries again.
+- Tapping Save in Settings could crash the app while the wake word was listening.
+
 ---
 
 ## [0.9.0] — 2026-12-26

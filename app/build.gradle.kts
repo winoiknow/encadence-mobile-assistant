@@ -101,4 +101,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.onnxruntime.android)          // Phase 3 — openWakeWord
     implementation(libs.nanohttpd)                     // Phase 4 — device-tools webhook server
+    implementation(libs.zxing.embedded)               // scans the tools server's pairing QR code
+
+    testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
 }

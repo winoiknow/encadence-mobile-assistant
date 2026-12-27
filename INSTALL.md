@@ -82,11 +82,20 @@ Work top to bottom. The **Setup** checklist rows turn green as each item is sati
 
 ---
 
-## 4. Device tools / webhooks (optional)
+## 4. Device tools (optional)
 
-If your agent performs phone actions (call, SMS, music, navigate, contact lookup):
+If your agent performs phone actions (call, SMS, music, navigate, contact lookup), choose one of these.
 
-1. In Settings → **Device tools**, toggle it **on**. Note the **base URL** (shown VPN-aware:
+### 4a. Tools server (works anywhere, no VPN)
+
+1. On the tools server, make a pairing code (`add-phone "My Pixel"`).
+2. On the phone: Settings → **Device tools** on → **Tools server** → **Scan QR code**, or type the
+   server address and code and tap **Pair**. The code works once and expires.
+3. Check the server name in the prompt, then accept. The status should change to "Connected to …".
+
+### 4b. Webhook (same LAN or VPN)
+
+1. In Settings → **Device tools**, toggle it **on** and choose **Webhook on this phone**. Note the **base URL** (shown VPN-aware:
    `(via LAN)` on home Wi-Fi, `(via VPN)` on the tunnel) and **copy the token** (tap it).
 2. Point your agent/skill at that base URL + token. The phone also **advertises its own current
    base URL + token in the session context each turn**, so a roaming device self-identifies.
@@ -148,7 +157,7 @@ For a full acceptance pass, work through [TEST_MATRIX.md](TEST_MATRIX.md).
 |---------|--------------------|
 | Wake doesn't survive reboot | `voice_interaction_service` not set — re-pick the app as **Digital assistant app** (§3b), not just the role. |
 | "No usable network" / socket won't connect | GrapheneOS **per-app network** toggle is off (§3e), or airplane mode. |
-| Webhooks unreachable over WireGuard (but ping works) | App isn't in the tunnel's **routed apps** (split tunnel). Add it (§4.3). |
+| Webhooks unreachable over WireGuard (but ping works) | App isn't in the tunnel's **routed apps** (split tunnel). Add it (§4b). |
 | Listener killed overnight / high battery after Doze | Grant **unrestricted battery use** (§3d). |
 | No Stop button / can't cancel a turn | Grant **Display over other apps** (§3d). |
 | `navigate` says no maps app | Install Organic Maps / OsmAnd from F-Droid. |

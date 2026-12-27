@@ -81,7 +81,20 @@ object TurnUi {
             lines.clear(); userAt = 0
             action = null; actionPending = false; opened = null
             TurnActivity.show(app)
+            main.removeCallbacks(checkShown)
+            main.postDelayed(checkShown, SHOW_CHECK_MS)
         }
+    }
+
+    /**
+     * Android sometimes refuses to open the full view from the background, without telling us. Fall back
+     * to the orb; having it on screen also permits a second try at the full view.
+     */
+    private val checkShown = Runnable {
+        if (!active || fullShown || orbShown) return@Runnable
+        Log.w(TAG, "full view didn't open; showing the orb and trying again")
+        orbShown = orb.show(app)
+        main.postDelayed({ if (active && !fullShown && !deliberate) TurnActivity.show(app) }, SHOW_RETRY_MS)
     }
 
     fun end() {
@@ -236,6 +249,9 @@ object TurnUi {
             .onFailure { Log.w(TAG, "reopen failed: ${it.message}") }
     }
 
+    /** The connection to the tools server came or went; the badge shows it. */
+    fun linkChanged() { if (active) refresh() }
+
     private fun refresh() { main.post { render() } }
 
     private fun render() {
@@ -244,4 +260,6 @@ object TurnUi {
     }
 
     private const val LEVEL_GAIN = 6f
+    private const val SHOW_CHECK_MS = 600L
+    private const val SHOW_RETRY_MS = 300L
 }

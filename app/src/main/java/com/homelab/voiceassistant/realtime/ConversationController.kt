@@ -23,10 +23,12 @@ import com.homelab.voiceassistant.audio.Earcon
 import com.homelab.voiceassistant.audio.PcmUtil
 import com.homelab.voiceassistant.audio.SileroVad
 import com.homelab.voiceassistant.config.ServerConfig
+import com.homelab.voiceassistant.config.ToolsServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.location.DeviceLocation
 import com.homelab.voiceassistant.tools.ToolRouter
+import com.homelab.voiceassistant.tools.ToolsLink
 import com.homelab.voiceassistant.tools.WebhookEndpoint
 import com.homelab.voiceassistant.ui.TurnUi
 import com.homelab.voiceassistant.wake.MicArbiter
@@ -159,6 +161,8 @@ object ConversationController {
     /** Post-turn wake-suppression window (read from WakeConfig at turn start). */
     @Volatile private var refractoryMs = WakeConfig.DEFAULT_REFRACTORY_MS
     private var reason: TurnReason = TurnReason.ASSIST_GESTURE
+    /** Lets Hermes reach this phone through the tools server during this turn, if one is set up. */
+    @Volatile private var sessionCode: String? = null
 
     private fun uiListening() = TurnUi.setMode(TurnUi.Mode.LISTEN)
     private fun uiThinking() = TurnUi.setMode(TurnUi.Mode.THINK)
@@ -265,6 +269,7 @@ object ConversationController {
         lastActivityMs = SystemClock.elapsedRealtime()
         this.reason = reason
         val myTurn = ++turnId
+        sessionCode = ToolsLink.channel?.startConversation()
         contextSent = false // new socket this turn; onConnected resets it again on each reconnect
         // Refresh the "near me" fix (opt-in; no-op if off/ungranted). A cold fix can take tens of
         // seconds, long after the context went out, so forward it to the session when it lands.
@@ -508,6 +513,8 @@ object ConversationController {
         responseInFlight = false
         gating = false
         gatePreRoll.clear(); gatePreRollBytes = 0
+        sessionCode = null
+        runCatching { ToolsLink.channel?.endConversation() }
         // VAD session is reused across turns (reset, not closed); just clear its streaming state.
         runCatching { vad?.reset() }
         // Each teardown step is isolated so one failure can't skip the mic-arbiter release below —
@@ -568,15 +575,19 @@ object ConversationController {
 
     /**
      * Compose the per-turn context: the user's standing instructions plus — when device tools are
-     * enabled — this device's currently-reachable webhook endpoint and token, so Hermes can call
-     * back regardless of which network (LAN / VPN) the phone is on. The endpoint is resolved live
-     * (VPN-aware) every turn, so roaming is handled. Token is included per the homelab choice.
+     * enabled — what Hermes needs to reach this phone. With a tools server that is only this turn's
+     * session code. Otherwise it is this device's currently-reachable webhook endpoint and token, so
+     * Hermes can call back regardless of which network (LAN / VPN) the phone is on. The endpoint is
+     * resolved live (VPN-aware) every turn, so roaming is handled. Token is included per the homelab choice.
      */
     private fun buildTurnContext(context: Context, instructions: String): String {
         val parts = ArrayList<String>()
         if (instructions.isNotBlank()) parts.add(instructions)
         val wh = WebhookConfig(context)
-        if (wh.enabled) {
+        val code = sessionCode
+        if (code != null) {
+            parts.add("Phone session code for this conversation: $code")
+        } else if (wh.enabled && !ToolsServerConfig(context).useServer) {
             WebhookEndpoint.baseUrl(context, wh.port)?.let { base ->
                 parts.add(
                     "Phone device-tools endpoint for this session: $base " +
