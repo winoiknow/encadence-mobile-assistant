@@ -6,6 +6,12 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+---
+
+## [0.9.0] — 2026-12-26
+
+Includes everything in 0.9.0-rc1 below.
+
 ### Added
 
 - **Full-screen assistant view** with a live waveform, the conversation text, and Stop, used for both
@@ -23,6 +29,8 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 - "Speaking" now lasts until the reply finishes playing, not until the server finishes sending it.
 - Thinking is purple instead of amber.
 - A conversation ends if the server closes the connection, instead of appearing to keep listening.
+- Rejected webhook requests are logged with the reason, never the token. The `Bearer` prefix is now
+  accepted in any capitalization.
 
 ---
 
