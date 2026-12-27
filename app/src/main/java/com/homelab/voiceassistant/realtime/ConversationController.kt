@@ -2,7 +2,6 @@ package com.homelab.voiceassistant.realtime
 
 import ai.onnxruntime.OrtEnvironment
 import android.Manifest
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
@@ -17,7 +16,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
-import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.audio.AudioCapture
 import com.homelab.voiceassistant.audio.AudioPlayer
@@ -30,9 +28,7 @@ import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.location.DeviceLocation
 import com.homelab.voiceassistant.tools.ToolRouter
 import com.homelab.voiceassistant.tools.WebhookEndpoint
-import com.homelab.voiceassistant.ui.TurnActivity
-import com.homelab.voiceassistant.ui.TurnOverlay
-import com.homelab.voiceassistant.ui.WaveformView
+import com.homelab.voiceassistant.ui.TurnUi
 import com.homelab.voiceassistant.wake.MicArbiter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /** Why a turn was started — useful for logging and, later, UI/behavior differences. */
 enum class TurnReason { ASSIST_GESTURE, WAKE_WORD }
@@ -65,6 +62,14 @@ object ConversationController {
      *  cap — a live multi-exchange conversation keeps resetting it. Wake turns close faster via
      *  [FOLLOWUP_MS]; this catches abandoned/assist turns. */
     private const val IDLE_LIMIT_MS = 60_000L
+    /** Silence allowed while the turn is shrunk to the orb (or an app is waiting to open): the user is
+     *  probably reading a map or page, so the normal follow-up window would hang up on them. */
+    private const val ORB_QUIET_MS = 20_000L
+    /** How often the reply's playout level is sampled for the visuals. */
+    private const val LEVEL_TICK_MS = 33L
+    /** Pause between a cancelled reply and the next request. Asked immediately, the server returns an
+     *  empty reply; 500 ms was reliable when measured. */
+    private const val AFTER_CANCEL_MS = 750L
     /** Last-resort runaway guard on total turn duration. Tool-driven replies can stream a while,
      *  so this is generous; the watchdog otherwise never ends a turn mid-response. */
     private const val ABSOLUTE_MAX_MS = 15 * 60_000L
@@ -137,10 +142,14 @@ object ConversationController {
     @Volatile private var responseInFlight = false
     /** Last meaningful activity (speech or response event); drives the idle backstop. */
     @Volatile private var lastActivityMs = 0L
-    /** Waveform hosted by the assist session's own window (set while an assist turn is shown). */
-    @Volatile private var sessionWave: WaveformView? = null
-    /** Status label in the assist session's window (set while an assist turn is shown). */
-    @Volatile private var sessionStatus: TextView? = null
+    /** Typed messages not sent yet: the session isn't ready, or a reply is being cancelled first. */
+    private val typed = ConcurrentLinkedQueue<String>()
+    /** Set when a typed message was delivered but the server was too busy to be asked for a reply. */
+    @Volatile private var replyOwed = false
+    /** Discard the rest of a reply that a typed message cut off. */
+    @Volatile private var dropAudio = false
+    /** Whether the user has spoken or typed this turn. */
+    @Volatile private var heardUser = false
     /** True once the first audio delta of the current response has played — flips Thinking→Speaking. */
     @Volatile private var audioStarted = false
     /** Guards against double user-context injection: onSessionReady fires on both session.created and
@@ -151,26 +160,9 @@ object ConversationController {
     @Volatile private var refractoryMs = WakeConfig.DEFAULT_REFRACTORY_MS
     private var reason: TurnReason = TurnReason.ASSIST_GESTURE
 
-    /**
-     * Let the assist session register/clear its in-window UI (waveform + status label). Assist turns
-     * draw their UI in the VoiceInteractionSession window (on top); wake turns use [TurnOverlay].
-     */
-    fun attachTurnUi(wave: WaveformView?, status: TextView? = null) {
-        sessionWave = wave
-        sessionStatus = status
-    }
-
-    // Route turn-state UI to whichever surface is active (overlay for wake, session card for assist).
-    private fun uiListening() { TurnOverlay.listening(); sessionWave?.setListening(); setSessionStatus("Listening…") }
-    private fun uiThinking() { TurnOverlay.thinking(); sessionWave?.setThinking(); setSessionStatus("Thinking…") }
-    private fun uiSpeaking() { TurnOverlay.speaking(); sessionWave?.setSpeaking(); setSessionStatus("Speaking…") }
-    private fun uiLevel(rms: Float) { TurnOverlay.level(rms); sessionWave?.setLevel(rms) }
-
-    /** Status label lives in the session window; update it on the main thread. */
-    private fun setSessionStatus(text: String) {
-        val v = sessionStatus ?: return
-        v.post { v.text = text }
-    }
+    private fun uiListening() = TurnUi.setMode(TurnUi.Mode.LISTEN)
+    private fun uiThinking() = TurnUi.setMode(TurnUi.Mode.THINK)
+    private fun uiSpeaking() = TurnUi.setMode(TurnUi.Mode.SPEAK)
 
     /** Mark turn activity so the idle watchdog doesn't close an actively-used conversation. */
     private fun touch() { lastActivityMs = SystemClock.elapsedRealtime() }
@@ -183,6 +175,7 @@ object ConversationController {
      * endpoints the utterance normally before the gate closes.
      */
     private fun sendMicAudio(bytes: ByteArray) {
+        if (TurnUi.typing) return // mic paused
         val v = vad
         if (!gating || v == null) {
             if (gatePreRoll.isNotEmpty()) { gatePreRoll.clear(); gatePreRollBytes = 0 }
@@ -267,6 +260,8 @@ object ConversationController {
         speaking = false
         responseInFlight = false
         audioStarted = false
+        heardUser = false
+        typed.clear(); replyOwed = false; dropAudio = false
         lastActivityMs = SystemClock.elapsedRealtime()
         this.reason = reason
         val myTurn = ++turnId
@@ -280,13 +275,7 @@ object ConversationController {
         try {
         MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
         routeAudio(context)         // voice-comm path (for AEC); follows the active output device
-        // Wake turns have no other UI, so show the modal indicator. A plain overlay can't draw over
-        // the secure keyguard, so when locked we use the show-when-locked TurnActivity instead;
-        // otherwise the lighter floating overlay. Assist turns draw in their own session window.
-        if (reason == TurnReason.WAKE_WORD) {
-            val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
-            if (locked) TurnActivity.show(context) else TurnOverlay.show(context) { endTurn() }
-        }
+        TurnUi.start(context)
 
         // Watchdog: ends the turn on prolonged inactivity or an absolute runaway, but NEVER while a
         // response is streaming — so a long tool-driven reply is never cut off mid-sentence.
@@ -296,11 +285,20 @@ object ConversationController {
                 delay(WATCHDOG_TICK_MS)
                 if (!active || turnId != myTurn) break
                 val now = SystemClock.elapsedRealtime()
+                if (TurnUi.typing) lastActivityMs = maxOf(lastActivityMs, TurnUi.lastInteractionMs)
                 if (now - turnStart >= ABSOLUTE_MAX_MS) {
                     Log.i(TAG, "turn $myTurn hit absolute max — ending")
                     endTurn(); break
                 }
                 if (responseInFlight) continue // don't cut the assistant off mid-response
+                // Shrunk to the orb before anyone has spoken: no reply means the follow-up window never
+                // started, so apply the orb's limit here instead of leaving the mic on for longer.
+                if (!heardUser && TurnUi.extended &&
+                    now - maxOf(lastActivityMs, TurnUi.lastInteractionMs) >= ORB_QUIET_MS
+                ) {
+                    Log.i(TAG, "turn $myTurn: shrunk and never spoken to — ending")
+                    endTurn(); break
+                }
                 if (now - lastActivityMs >= IDLE_LIMIT_MS) {
                     Log.i(TAG, "turn $myTurn idle ${now - lastActivityMs}ms — ending")
                     endTurn(); break
@@ -310,6 +308,12 @@ object ConversationController {
 
         val pl = AudioPlayer().also { it.start() }
         player = pl
+        scope.launch { // the reply's visuals follow what is audible now, not what just arrived
+            while (active && turnId == myTurn) {
+                if (speaking) TurnUi.setLevel(pl.levelNow())
+                delay(LEVEL_TICK_MS)
+            }
+        }
 
         // Start capturing immediately and buffer until the socket is ready (pre-roll), so words
         // spoken right after the wake word during the connect gap aren't clipped. The mic is hot
@@ -325,7 +329,7 @@ object ConversationController {
         val cap = AudioCapture(
             onPcm = { bytes ->
                 sendMicAudio(bytes)
-                if (!speaking) uiLevel(PcmUtil.rms(bytes)) // green: hearing the user
+                if (!speaking) TurnUi.setLevel(if (TurnUi.typing) 0f else PcmUtil.rms(bytes)) // green: hearing the user
             },
             // 16 kHz tap feeds the VAD; null when VAD is off so the resampler isn't even built.
             onPcm16k = turnVad?.let { v -> { samples: ShortArray, n: Int -> v.accept(samples, n) } },
@@ -359,14 +363,15 @@ object ConversationController {
                 // Capture has been buffering since startTurn; flush the pre-roll and stream live.
                 // Idempotent, so a backoff reconnect (onSessionReady again) is harmless.
                 capture?.goLive()
+                flushTyped(myTurn)
             }
 
             override fun onAudioDelta(pcm24: ByteArray) {
+                if (dropAudio) return
                 pl.write(pcm24)
                 touch()
                 // First audio of the reply: leave the "Thinking…" spinner for the speaking waveform.
                 if (!audioStarted) { audioStarted = true; uiSpeaking() }
-                uiLevel(PcmUtil.rms(pcm24)) // blue: assistant speaking
             }
 
             override fun onUserTranscript(text: String) {
@@ -379,15 +384,20 @@ object ConversationController {
                     endTurn()
                     return
                 }
+                TurnUi.userSaid(text)
                 maybeDeterministicAction(context, text)
             }
 
+            override fun onAssistantTranscript(text: String, done: Boolean) = TurnUi.assistantSaid(text, done).let {}
+
             override fun onSpeechStarted() {
                 pl.flush()        // barge-in
+                heardUser = true
                 followupGen++     // user is speaking again — cancel any pending follow-up close
                 gating = false    // stream this utterance cleanly (server VAD owns endpointing)
                 speaking = false
                 touch()
+                TurnUi.userSpeaking()
                 uiListening()
             }
 
@@ -398,55 +408,63 @@ object ConversationController {
                 gating = false
                 speaking = true
                 responseInFlight = true // watchdog won't end the turn until the response completes
+                TurnUi.replyStarted()
                 audioStarted = false    // waiting on the agent now — show the thinking spinner
                 touch()
                 uiThinking()
             }
 
+            override fun onBusy() { replyOwed = true }
+
             override fun onResponseDone() {
-                // Wake turns have no UI to dismiss: after the reply, wait for the user to continue;
-                // close if they stay quiet. Assist turns end via onHide.
-                speaking = false
                 responseInFlight = false
                 touch()
+                val wasCut = dropAudio
+                dropAudio = false
+                if (typed.isNotEmpty() || replyOwed) {
+                    followupGen++
+                    speaking = false
+                    scope.launch {
+                        if (wasCut) delay(AFTER_CANCEL_MS)
+                        flushTyped(myTurn)
+                    }
+                    return
+                }
                 sendLocationUpdate(context, myTurn) // a fix that landed mid-response was held back
-                uiListening()
-                if (reason != TurnReason.WAKE_WORD) return
                 // Enter the idle/follow-up phase: gate the wire so background noise can't reach the
                 // server (and falsely keep the turn alive). A real follow-up disengages gating in
                 // onSpeechStarted once its onset passes the VAD.
                 gating = turnVad != null
                 val gen = ++followupGen
-                val pl = player
+                fun current() = active && turnId == myTurn && followupGen == gen
                 scope.launch {
                     // response.done means the server finished SENDING; the AudioPlayer still has
-                    // buffered audio playing out. Anchor the follow-up window to when playback
-                    // actually drains, so the grace counts real post-reply silence, not playout.
-                    while (active && turnId == myTurn && followupGen == gen && pl?.isDrained() == false) {
-                        delay(VAD_POLL_MS)
-                    }
+                    // buffered audio playing out. Stay "speaking" and start counting silence only
+                    // when playback actually drains, so the window is real post-reply silence.
+                    while (current() && !pl.isDrained()) delay(VAD_POLL_MS)
+                    if (!current()) return@launch
+                    speaking = false
+                    uiListening()
                     val replyEndedAt = SystemClock.elapsedRealtime()
-                    if (turnVad == null) {
-                        // No VAD: fall back to the legacy blind follow-up window (from playout end).
-                        while (active && turnId == myTurn && followupGen == gen) {
-                            delay(VAD_POLL_MS)
-                            if (responseInFlight) continue
-                            if (SystemClock.elapsedRealtime() - replyEndedAt >= FOLLOWUP_MS) {
-                                Log.i(TAG, "wake turn idle after reply — closing"); endTurn(); break
-                            }
-                        }
-                        return@launch
-                    }
-                    // VAD-driven: close once the user has been locally silent for the grace window.
-                    // A live follow-up keeps pushing lastSpeechAtMs out, so this is true trailing
-                    // silence — not a blind timer — and noise (which VAD ignores) won't defer it.
-                    while (active && turnId == myTurn && followupGen == gen) {
+                    // Close once the user has been silent for the window. With VAD, a live follow-up
+                    // keeps pushing lastSpeechAtMs out while noise (which VAD ignores) doesn't. Without
+                    // it this is a blind timer. Re-read each tick: shrinking to the orb lengthens it.
+                    while (current()) {
                         delay(VAD_POLL_MS)
                         if (responseInFlight) continue // a new reply began; never close mid-response
-                        val now = SystemClock.elapsedRealtime()
-                        val lastVoice = maxOf(replyEndedAt, turnVad.lastSpeechAtMs)
-                        if (now - lastVoice >= followupGraceMs) {
-                            Log.i(TAG, "wake turn: ${now - lastVoice}ms local silence after playout — closing")
+                        val extended = TurnUi.extended
+                        val normal = if (turnVad != null) followupGraceMs else FOLLOWUP_MS
+                        val window = when {
+                            TurnUi.typing -> IDLE_LIMIT_MS // never hang up on a half-written message
+                            extended -> maxOf(ORB_QUIET_MS, normal)
+                            reason == TurnReason.WAKE_WORD -> normal
+                            else -> IDLE_LIMIT_MS // assist turns stay open in the full view
+                        }
+                        val quietSince = maxOf(replyEndedAt, turnVad?.lastSpeechAtMs ?: 0L, TurnUi.lastInteractionMs)
+                        val left = window - (SystemClock.elapsedRealtime() - quietSince)
+                        TurnUi.setQuiet(if (extended && !TurnUi.typing) left.toFloat() / window else null)
+                        if (left <= 0) {
+                            Log.i(TAG, "turn $myTurn: ${window}ms of silence after playout — closing")
                             endTurn(); break
                         }
                     }
@@ -461,6 +479,12 @@ object ConversationController {
 
             override fun onClosed() {
                 Log.i(TAG, "realtime closed")
+                // The server hung up (our own close() happens after the turn is over). Nothing more can
+                // be heard or said, so finish playing what arrived and end, rather than sit "listening".
+                scope.launch {
+                    while (active && turnId == myTurn && !pl.isDrained()) delay(VAD_POLL_MS)
+                    if (active && turnId == myTurn) endTurn()
+                }
             }
         }
 
@@ -491,11 +515,43 @@ object ConversationController {
         runCatching { capture?.stop() }; capture = null
         runCatching { client?.close() }; client = null
         runCatching { player?.stop() }; player = null
-        runCatching { TurnOverlay.hide() }
-        runCatching { TurnActivity.dismiss() } // finish the over-lockscreen indicator if shown
+        runCatching { TurnUi.end() }
         runCatching { restoreAudioRoute() }
         // Release the mic but hold off wake detection for the settle window (anti false-wake loop).
         MicArbiter.endExclusive(refractoryMs)
+    }
+
+    /** Send a message the user typed in the full view, cutting off any reply in progress. */
+    fun sendTyped(context: Context, text: String) {
+        val message = text.trim()
+        if (!active || message.isEmpty()) return
+        touch()
+        if (message.lowercase().trimEnd('.', '!') in CLOSERS) { endTurn(); return }
+        heardUser = true
+        followupGen++ // cancel any pending follow-up close
+        TurnUi.userTyped(message)
+        typed.add(message)
+        player?.flush() // like barge-in: stop talking at once
+        if (responseInFlight) {
+            dropAudio = true
+            client?.cancelResponse() // onResponseDone sends the message
+        } else {
+            speaking = false
+            flushTyped(turnId)
+        }
+        uiThinking()
+        maybeDeterministicAction(context, message)
+    }
+
+    /** Deliver queued typed messages and ask for one reply, once the session is ready and idle. */
+    @Synchronized
+    private fun flushTyped(turn: Int) {
+        if (!active || turnId != turn || !contextSent || responseInFlight) return
+        val c = client ?: return
+        var any = replyOwed
+        replyOwed = false
+        while (true) { c.sendUserText(typed.poll() ?: break); any = true }
+        if (any) c.requestResponse()
     }
 
     /**
@@ -524,7 +580,7 @@ object ConversationController {
             WebhookEndpoint.baseUrl(context, wh.port)?.let { base ->
                 parts.add(
                     "Phone device-tools endpoint for this session: $base " +
-                        "(POST /tool/{lookup_contact|place_call|send_sms|music_control|navigate}, " +
+                        "(POST /tool/{${ToolRouter.TOOLS.joinToString("|")}}, " +
                         "header 'Authorization: Bearer ${wh.token}').",
                 )
             }

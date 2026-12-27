@@ -29,8 +29,12 @@ is buffered while the server connection opens.
 - **Interruptions:** start talking and the assistant stops speaking. Echo cancellation keeps it from
   hearing itself.
 - **Ending:** say "goodbye", tap **Stop**, or just stay quiet.
-- **On-screen status:** a card shows Listening, Thinking, or Speaking with a live waveform (green for
-  you, blue for the assistant), over any app or the lock screen.
+- **Full view:** shows a waveform that reacts to both voices, and the text of the conversation. Green
+  means listening, purple thinking, and blue speaking. The text is hidden on the lock screen.
+- **Typing:** tap the keyboard button to type a message instead. The mic pauses while you type, and
+  the answer is still spoken.
+- **Floating orb:** shrink the assistant and keep talking while you use another app. Tap the orb to
+  expand it, hold it to end, or drag it aside. After 20 seconds of quiet it stops listening.
 - **Audio routing:** it uses a connected Bluetooth, wired, or USB headset, otherwise the loudspeaker,
   and switches if you plug in or disconnect mid-conversation. Playing media pauses and then resumes.
 
@@ -43,8 +47,11 @@ is buffered while the server connection opens.
 | "What's Dr. Lee's number?" | Looks up the contact, tolerating misheard names |
 | "Pause the music" / "Next track" | Controls whichever media app is active |
 | "Navigate to 123 Main St" | Opens directions in your maps app |
+| "Show me coffee shops nearby" | Shows a place or search in your maps app |
+| "Open the GrapheneOS website" | Opens the page in your browser |
 
-- **Cancel window:** calls and texts show a 3-second countdown with a **Cancel** button first.
+- **Cancel window:** calls, texts, and opening an app show a 3-second countdown with a **Cancel** button
+  first.
 - **How actions run:** the server's agent calls a token-protected webhook on the phone. Clear
   "call…" and "text… saying…" requests that match exactly one contact are also handled directly on
   the phone, with duplicates suppressed.
@@ -116,7 +123,7 @@ app/src/main/java/com/homelab/voiceassistant/
   location/          Optional location sharing
   realtime/          Server connection, conversation control, on-device call/text commands
   tools/             Webhook server and phone actions
-  ui/                Status card, lock-screen view, cancel window
+  ui/                Full view, floating orb, cancel window
   voice/             Digital assistant integration
   wake/              Wake-word detection and microphone hand-off
   media/             Placeholder for richer media control (not implemented)

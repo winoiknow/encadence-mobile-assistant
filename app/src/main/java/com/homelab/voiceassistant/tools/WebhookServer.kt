@@ -1,5 +1,6 @@
 package com.homelab.voiceassistant.tools
 
+import java.security.MessageDigest
 import android.util.Log
 import fi.iki.elonen.NanoHTTPD
 import kotlinx.serialization.json.Json
@@ -32,7 +33,9 @@ class WebhookServer(
             })
         }
 
-        if (session.headers["authorization"] != "Bearer $token") {
+        val problem = authProblem(session.headers["authorization"])
+        if (problem != null) {
+            Log.w(TAG, "rejected ${session.method} $uri from ${session.remoteIpAddress}: $problem")
             return jsonResponse(Response.Status.UNAUTHORIZED, err("unauthorized"))
         }
         if (session.method != Method.POST || !uri.startsWith("/tool/")) {
@@ -50,6 +53,17 @@ class WebhookServer(
 
         Log.i(TAG, "tool call: $tool")
         return jsonResponse(Response.Status.OK, router.handle(tool, args))
+    }
+
+    /** Null if the request is authorized, else why not. Describes the token sent, never reveals it. */
+    private fun authProblem(header: String?): String? {
+        if (header == null) return "no Authorization header"
+        val sent = header.trim()
+        if (!sent.startsWith("Bearer ", ignoreCase = true)) return "Authorization isn't 'Bearer <token>'"
+        val given = sent.substring(7).trim()
+        if (MessageDigest.isEqual(given.toByteArray(), token.toByteArray())) return null
+        val shared = given.commonPrefixWith(token).length
+        return "wrong token (${given.length} characters, expected ${token.length}; first $shared match)"
     }
 
     private fun jsonResponse(status: Response.IStatus, obj: JsonObject): Response =

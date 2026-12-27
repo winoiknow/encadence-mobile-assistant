@@ -40,11 +40,15 @@ class RealtimeClient(
         fun onAudioDelta(pcm24: ByteArray)
         /** Final transcript of what the user said (input_audio_transcription.completed). */
         fun onUserTranscript(text: String)
+        /** Text of the spoken reply: a streamed piece, or a complete sentence/transcript when [done]. */
+        fun onAssistantTranscript(text: String, done: Boolean)
         fun onSpeechStarted()
         /** The model began a new response (response.created) — e.g. a tool-driven follow-up. */
         fun onResponseStarted()
         /** The model finished a response (response.done). */
         fun onResponseDone()
+        /** Our response.create was refused because the server is still busy with another response. */
+        fun onBusy()
         fun onError(message: String)
         fun onClosed()
     }
@@ -139,13 +143,23 @@ class RealtimeClient(
      * Sent before any audio so the model has it for the first reply. Tolerant: if the server
      * ignores or rejects the role/event, the turn still proceeds.
      */
-    fun sendUserContext(text: String) {
+    fun sendUserContext(text: String) = sendMessage("system", text)
+
+    /** A message the user typed. Unlike speech, it isn't answered until [requestResponse]. */
+    fun sendUserText(text: String) = sendMessage("user", text)
+
+    fun requestResponse() { ws?.send("""{"type":"response.create"}""") }
+
+    /** Stop the response being generated; the server confirms with response.done. */
+    fun cancelResponse() { ws?.send("""{"type":"response.cancel"}""") }
+
+    private fun sendMessage(role: String, text: String) {
         if (text.isBlank()) return
         val msg = buildJsonObject {
             put("type", "conversation.item.create")
             putJsonObject("item") {
                 put("type", "message")
-                put("role", "system")
+                put("role", role)
                 putJsonArray("content") {
                     add(buildJsonObject {
                         put("type", "input_text")
@@ -155,7 +169,7 @@ class RealtimeClient(
             }
         }
         ws?.send(json.encodeToString(JsonObject.serializer(), msg))
-        Log.i(TAG, "sent conversation.item.create (user context, ${text.length} chars)")
+        Log.i(TAG, "sent conversation.item.create ($role, ${text.length} chars)")
     }
 
     fun close() {
@@ -209,6 +223,14 @@ class RealtimeClient(
                 }.getOrNull()
                 if (b64 != null) callbacks.onAudioDelta(Base64.decode(b64, Base64.NO_WRAP))
             }
+            // GA: response.output_audio_transcript.*; matched by suffix like the audio deltas.
+            type.endsWith("audio_transcript.delta") || type.endsWith("audio_transcript.done") -> {
+                val done = type.endsWith(".done")
+                val piece = runCatching {
+                    json.parseToJsonElement(text).jsonObject[if (done) "transcript" else "delta"]?.jsonPrimitive?.content
+                }.getOrNull()
+                if (piece != null) callbacks.onAssistantTranscript(piece, done)
+            }
             type == "conversation.item.input_audio_transcription.completed" -> {
                 val transcript = runCatching {
                     json.parseToJsonElement(text).jsonObject["transcript"]?.jsonPrimitive?.content
@@ -225,12 +247,23 @@ class RealtimeClient(
                 callbacks.onResponseDone()
             }
             type == "error" -> {
-                Log.e(TAG, "<= error: $text")
-                callbacks.onError(text)
+                val code = runCatching {
+                    json.parseToJsonElement(text).jsonObject["error"]?.jsonObject?.get("type")?.jsonPrimitive?.content
+                }.getOrNull().orEmpty()
+                when {
+                    // Races between typing and the server's own responses; neither is fatal.
+                    code == "conversation_already_has_active_response" -> { Log.w(TAG, "<= busy"); callbacks.onBusy() }
+                    cancelPending(code, text) -> Log.w(TAG, "<= nothing to cancel")
+                    else -> { Log.e(TAG, "<= error: $text"); callbacks.onError(text) }
+                }
             }
             else -> Log.d(TAG, "<= $type")
         }
     }
+
+    /** The response finished just before our cancel reached the server. */
+    private fun cancelPending(code: String, text: String) =
+        code.contains("cancel") || text.contains("no active response", ignoreCase = true)
 
     private companion object {
         const val TAG = "RealtimeClient"

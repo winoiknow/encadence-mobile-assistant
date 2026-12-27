@@ -80,6 +80,7 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:taskAffinity=".turn"
+            android:windowSoftInputMode="adjustResize|stateHidden"
             android:theme="@style/Theme.TurnActivity" />
 
         <!-- Phase 1: VoiceInteractionService trio. The BIND_* permissions guard these

@@ -95,6 +95,71 @@ SMS/MMS message and the messaging app may downgrade that thread to SMS — expec
 { "ok": true }
 ```
 
+### 6. `show_map` — show a place or search in the maps app
+`POST /tool/show_map`
+```jsonc
+// request — a search or address, or exact coordinates (then "query" is the optional pin label)
+{ "query": "coffee shops" }
+{ "latitude": 47.6205, "longitude": -122.3493, "query": "Space Needle" }
+// response
+{ "ok": true, "status": "opened" }
+```
+Shows the map without starting directions; use `navigate` for those. FOSS maps apps search only their
+own offline data, so for "near me" requests find the place server-side and send its coordinates.
+
+### 7. `open_url` — open a web page
+`POST /tool/open_url`
+```jsonc
+// request — http or https only
+{ "url": "https://grapheneos.org/features" }
+// response
+{ "ok": true, "status": "opened" }
+```
+Other schemes, and addresses with embedded credentials, are refused. The user is shown the real host.
+
+### Opening apps: what the user sees
+
+`navigate`, `show_map` and `open_url` show an "Opening…" card with a 3 s countdown, **Open now** and
+**Cancel**, then the assistant shrinks to a floating orb over the app and the conversation continues.
+The request blocks until that settles. Results to handle:
+
+- `{ "ok": true, "status": "opened" }`
+- `{ "ok": true, "status": "waiting_for_unlock" }` — the phone is locked; the card offers to open it
+  after unlocking. Tell the user to unlock the phone.
+- `{ "ok": false, "error": "cancelled by user" }`, `"the phone is locked"` (no conversation on screen),
+  or `"no app installed that can open this"`.
+
+If several maps apps are installed with no default, Android asks which to use; choosing **Always** once
+avoids that.
+
+### Tool definitions for the new actions
+
+```json
+[
+  {
+    "name": "show_map",
+    "description": "Show a place, address or search on the user's phone in their maps app, without starting directions. For nearby places, look the place up first and pass its coordinates. Use navigate instead when the user wants directions.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string", "description": "Search text or address. With coordinates, the pin's label." },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" }
+      }
+    }
+  },
+  {
+    "name": "open_url",
+    "description": "Open a web page in the browser on the user's phone. Use when the user asks to see or open a site or page, not to look something up for yourself.",
+    "parameters": {
+      "type": "object",
+      "properties": { "url": { "type": "string", "description": "Full http or https address." } },
+      "required": ["url"]
+    }
+  }
+]
+```
+
 ## Deterministic on-device intent shortcut
 
 Independently of the agent, the phone watches each turn's transcript for a **clear one-shot command**
@@ -113,7 +178,7 @@ resolved number) suppresses the duplicate, so there's no double call/text. Contr
 
 ## Health
 
-`GET /health` → `200 { "ok": true, "tools": ["lookup_contact","place_call","send_sms","music_control","navigate"] }`
+`GET /health` → `200 { "ok": true, "tools": ["lookup_contact","place_call","send_sms","music_control","navigate","show_map","open_url"] }`
 (No auth required; for the Hermes skill / the app to confirm reachability.)
 
 ## Notes for the Hermes skill

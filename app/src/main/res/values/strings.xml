@@ -18,8 +18,6 @@
     <string name="btn_set">Set</string>
     <string name="btn_fix">Fix</string>
     <string name="btn_done">Done</string>
-    <string name="assist_listening">Listening…</string>
-    <string name="turn_stop">■  Stop</string>
     <string name="wake_notif_title">Voice Assistant</string>
     <string name="wake_notif_text">Listening for the wake word</string>
     <string name="webhook_notif_title">Voice Assistant</string>
@@ -48,7 +46,7 @@
     <string name="hint_instructions">Need-to-know context for the assistant (your name, home, preferences). Sent at the start of every turn.</string>
 
     <string name="overlay_section">Turn indicator overlay</string>
-    <string name="overlay_subtitle">A floating waveform shows when the assistant is listening (green) or speaking (blue), over any app. Needs “Display over other apps”.</string>
+    <string name="overlay_subtitle">Shows the assistant over any app, as a full view or a small floating orb: green listening, purple thinking, blue speaking. Needs “Display over other apps”.</string>
     <string name="overlay_grant">Grant “Display over other apps”</string>
     <string name="overlay_granted">Overlay permission granted</string>
     <string name="overlay_not_granted">Overlay permission not granted</string>

@@ -3,12 +3,11 @@
         <item name="android:statusBarColor" tools:targetApi="l">@android:color/black</item>
     </style>
 
-    <!-- Translucent, chrome-less theme for the over-lockscreen turn indicator. The layout's own
-         scrim provides the dim backdrop, so the window itself is transparent and floats. Platform
-         parent (not AppCompat) since TurnActivity is a plain Activity. -->
+    <!-- The full view of a turn. Platform parent (not AppCompat) since TurnActivity is a plain
+         Activity. -->
     <style name="Theme.TurnActivity" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">#070B16</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:backgroundDimEnabled">false</item>

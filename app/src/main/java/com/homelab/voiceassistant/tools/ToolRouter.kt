@@ -1,6 +1,7 @@
 package com.homelab.voiceassistant.tools
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,6 +14,7 @@ import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.ui.ActionConfirm
+import com.homelab.voiceassistant.ui.TurnUi
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -35,6 +37,8 @@ class ToolRouter(private val appContext: Context) {
             "send_sms" -> sendSms(args)
             "music_control" -> musicControl(args)
             "navigate" -> navigate(args)
+            "show_map" -> showMap(args)
+            "open_url" -> openUrl(args)
             else -> err("unknown tool: $tool")
         }
     } catch (t: Throwable) {
@@ -185,8 +189,65 @@ class ToolRouter(private val appContext: Context) {
         if (intent.resolveActivity(appContext.packageManager) == null) {
             return err("no maps app to handle navigation (install Organic Maps / OsmAnd)")
         }
-        appContext.startActivity(intent)
-        return buildJsonObject { put("ok", true) }
+        return openApp(intent, "Opening directions", dest, "Maps")
+    }
+
+    /** Show a place, a search, or exact coordinates in the maps app, without starting directions. */
+    private fun showMap(args: JsonObject): JsonObject {
+        val query = args.str("query")?.trim().orEmpty()
+        val lat = args.str("latitude")?.toDoubleOrNull()
+        val lon = args.str("longitude")?.toDoubleOrNull()
+        val uri = when {
+            lat != null && lon != null -> {
+                if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return err("coordinates out of range")
+                "geo:$lat,$lon?q=$lat,$lon" + if (query.isNotEmpty()) "(${Uri.encode(query)})" else ""
+            }
+            query.isNotEmpty() -> "geo:0,0?q=${Uri.encode(query)}"
+            else -> return err("provide 'query', or 'latitude' and 'longitude'")
+        }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return openApp(intent, "Opening Maps", query.ifEmpty { "$lat, $lon" }, "Maps")
+    }
+
+    /**
+     * Open a web page. The agent may be relaying a link from content it read, so only plain web links
+     * are accepted (no intent:, file:, tel: …) and the real host is what the user is shown.
+     */
+    private fun openUrl(args: JsonObject): JsonObject {
+        val raw = args.str("url")?.trim() ?: return err("missing 'url'")
+        val uri = runCatching { java.net.URI(raw) }.getOrNull() ?: return err("not a valid URL")
+        if (uri.scheme?.lowercase() !in setOf("http", "https")) return err("only http and https links can be opened")
+        val host = uri.host
+        if (host.isNullOrBlank() || uri.rawUserInfo != null) return err("not a valid web address")
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri.toASCIIString()).normalizeScheme())
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return openApp(intent, "Opening web page", host, "the web page")
+    }
+
+    /**
+     * Launch another app from a turn: announce it with a cancel countdown, then shrink the assistant
+     * to its orb. While the phone is locked the app couldn't be seen, so offer it on unlock instead.
+     */
+    private fun openApp(intent: Intent, title: String, detail: String, label: String): JsonObject {
+        fun launch() { appContext.startActivity(intent); TurnUi.onOpened(label, intent) }
+        if (TurnUi.isLocked(appContext)) {
+            val offered = TurnUi.offerAfterUnlock(title, detail) {
+                runCatching { launch() }.onFailure { Log.w(TAG, "open after unlock failed: ${it.message}") }
+            }
+            if (!offered) return err("the phone is locked")
+            return buildJsonObject { put("ok", true); put("status", "waiting_for_unlock") }
+        }
+        val windowMs = WebhookConfig(appContext).confirmDestructiveMs
+        val go = TurnUi.confirmOpen(title, detail, windowMs)
+            ?: ActionConfirm.await(appContext, "$title: $detail", windowMs) // no turn on screen
+        if (!go) return err("cancelled by user")
+        return try {
+            launch()
+            buildJsonObject { put("ok", true); put("status", "opened") }
+        } catch (e: ActivityNotFoundException) {
+            err("no app installed that can open this")
+        }
     }
 
     data class Contact(val name: String, val number: String)
@@ -372,7 +433,7 @@ class ToolRouter(private val appContext: Context) {
 
     companion object {
         private const val TAG = "ToolRouter"
-        val TOOLS = listOf("lookup_contact", "place_call", "send_sms", "music_control", "navigate")
+        val TOOLS = listOf("lookup_contact", "place_call", "send_sms", "music_control", "navigate", "show_map", "open_url")
 
         // Fuzzy lookup_contact tuning: avg token similarity to keep a candidate, the strongest single
         // token it must contain, and how many candidates to return for verbal disambiguation.
