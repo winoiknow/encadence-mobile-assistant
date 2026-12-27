@@ -16,7 +16,7 @@ exit criterion you can demo before moving on.
 
 ## Status
 
-Phases 0–8 are delivered (v0.8.0), and v0.9.0-rc1 adds the features listed under
+Phases 0–8 are delivered (v0.8.0), and v0.9.0 adds the features listed under
 [v0.9 additions](#v09-additions). Open items, all optional or verification-only: a clean-device
 walkthrough of onboarding and the test matrix, `ToolRouter` unit tests, "test connection" buttons,
 token-at-rest encryption, and Bluetooth car-mode verification.
