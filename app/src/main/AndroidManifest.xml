@@ -21,6 +21,12 @@
          always-on listener under battery optimization. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Phase v0.9: briefly light the screen so the turn indicator is seen on a screen-off wake. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Phase v0.9: optional, opt-in "near me" origin injected into the session for the agent's
+         location-based reasoning. Platform LocationManager only (no Play Services). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- Phase 4: device-tool actions + webhook foreground server. Runtime perms are
          pre-granted (webhooks have no Activity to prompt from; in-app flow is Phase 6). -->
@@ -61,6 +67,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Wake-turn indicator over the lockscreen: a plain overlay can't draw over the secure
+             keyguard, so a screen-off / locked wake shows this translucent show-when-locked +
+             turn-screen-on Activity instead. Launchable from the background because the app holds
+             SYSTEM_ALERT_WINDOW (BAL-exempt). -->
+        <activity
+            android:name=".ui.TurnActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=".turn"
+            android:theme="@style/Theme.TurnActivity" />
 
         <!-- Phase 1: VoiceInteractionService trio. The BIND_* permissions guard these
              services so only the system can bind them; they are NOT uses-permissions. -->

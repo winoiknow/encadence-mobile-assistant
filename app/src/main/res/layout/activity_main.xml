@@ -218,6 +218,25 @@
         <SeekBar android:id="@+id/hangover" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:max="2000" />
 
+        <!-- Location (opt-in "near me" origin) -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/location_section" android:textSize="22sp" android:textStyle="bold"
+            android:paddingTop="28dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/location_subtitle" android:textSize="14sp"
+            android:paddingTop="2dp" android:paddingBottom="8dp" />
+
+        <Switch android:id="@+id/locationEnabled" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/location_share"
+            android:paddingTop="4dp" android:paddingBottom="4dp" />
+        <Switch android:id="@+id/locationPrecise" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/location_precise"
+            android:paddingTop="4dp" android:paddingBottom="8dp" />
+        <Button android:id="@+id/locationGrant" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="@string/location_grant" />
+        <TextView android:id="@+id/locationStatus" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="13sp" android:paddingTop="4dp" />
+
         <!-- Device tools (webhooks) -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/tools_section" android:textSize="22sp" android:textStyle="bold"

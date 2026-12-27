@@ -6,6 +6,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
@@ -35,6 +36,7 @@ object TurnOverlay {
     private var root: View? = null
     private var wave: WaveformView? = null
     private var label: TextView? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     fun canShow(context: Context): Boolean = Settings.canDrawOverlays(context)
 
@@ -48,6 +50,9 @@ object TurnOverlay {
         }
         val manager = app.getSystemService(WindowManager::class.java)
         val dp = { v: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, app.resources.displayMetrics).toInt() }
+
+        // Wake the screen so the indicator is visible if the wake word fired with the display off.
+        wakeScreen(app)
 
         // Scrim: full-screen translucent backdrop that also consumes stray touches.
         val scrim = FrameLayout(app).apply {
@@ -95,8 +100,13 @@ object TurnOverlay {
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             // Touchable (Stop button) but not focusable, so hardware Back/Home still escape.
+            // SHOW_WHEN_LOCKED + TURN_SCREEN_ON: render over the keyguard and light the display
+            // when a wake fires with the screen off; KEEP_SCREEN_ON holds it lit for the turn.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             PixelFormat.TRANSLUCENT,
         )
         runCatching { manager.addView(scrim, params) }
@@ -105,6 +115,7 @@ object TurnOverlay {
     }
 
     fun listening() = main.post { wave?.setListening(); label?.text = "Listening…" }
+    fun thinking() = main.post { wave?.setThinking(); label?.text = "Thinking…" }
     fun speaking() = main.post { wave?.setSpeaking(); label?.text = "Speaking…" }
 
     /** Latest normalized audio level (0..1) for the active stream. */
@@ -113,8 +124,36 @@ object TurnOverlay {
     }
 
     fun hide() = main.post {
+        releaseWake()
         val v = root ?: return@post
         runCatching { wm?.removeView(v) }
         root = null; wave = null; label = null; wm = null
     }
+
+    /**
+     * Briefly turn the display on so the overlay is seen when the wake word fires with the screen
+     * off. The window's TURN_SCREEN_ON flag handles most devices; a short ACQUIRE_CAUSES_WAKEUP
+     * wake lock is the reliable path from a non-Activity context. Released in [hide] (and timed out
+     * as a backstop) so it never pins the screen on past the turn.
+     */
+    private fun wakeScreen(context: Context) {
+        runCatching {
+            val pm = context.getSystemService(PowerManager::class.java) ?: return
+            @Suppress("DEPRECATION")
+            val lock = pm.newWakeLock(
+                PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                    PowerManager.ON_AFTER_RELEASE,
+                "$TAG:wake",
+            )
+            lock.acquire(WAKE_TIMEOUT_MS) // safety timeout; hide() releases it sooner
+            wakeLock = lock
+        }.onFailure { Log.w(TAG, "wakeScreen failed: ${it.message}") }
+    }
+
+    private fun releaseWake() {
+        wakeLock?.let { runCatching { if (it.isHeld) it.release() } }
+        wakeLock = null
+    }
+
+    private const val WAKE_TIMEOUT_MS = 5 * 60_000L
 }

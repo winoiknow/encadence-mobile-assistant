@@ -14,6 +14,15 @@ exit criterion you can demo before moving on.
 
 ---
 
+## Status
+
+Phases 0–8 are delivered (v0.8.0), and v0.9.0-rc1 adds the features listed under
+[v0.9 additions](#v09-additions). Open items, all optional or verification-only: a clean-device
+walkthrough of onboarding and the test matrix, `ToolRouter` unit tests, "test connection" buttons,
+token-at-rest encryption, and Bluetooth car-mode verification.
+
+---
+
 ## How to read this plan
 
 Each phase is independently demoable and de-risks the next one. Phases 0–5 are the critical
@@ -154,6 +163,13 @@ model speaks back. This is the heart of the app; everything else hangs off it.
 - Wire `ConversationController.startTurn` (stubbed in Phase 1) to open the socket, stream mic,
   and play responses; end the turn cleanly.
 
+**Observed event dialect (pinned):** `session.created`, `session.updated` (ACK to our audio-format
+`session.update`), `input_audio_buffer.speech_started/stopped`,
+`conversation.item.input_audio_transcription.completed`, `response.created`,
+`response.output_audio.delta` (audio payload in `delta`), `response.output_audio.done`,
+`response.output_audio_transcript.done`, `response.done`. Persona, voice, and tools are configured
+server-side; the client's `session.update` declares only its 24 kHz PCM format (see v0.9 additions).
+
 ### Deliverables
 - Trigger assist (Phase 1 path) → speak → hear the model respond, full duplex over the socket.
 
@@ -271,8 +287,8 @@ server, then implement tools **one at a time**.
 5. **`navigate`** — `geo:` and `google.navigation:` intents to Organic Maps/OsmAnd (§8.4);
    `ACCESS_FINE_LOCATION` for "navigate from here"/"where am I" via OS `LocationManager`
    (no fused/Google location).
-- Destructive-action confirmation (call/SMS) is enforced **Hermes-side** — the model confirms
-  verbally before issuing the webhook (noted in [DEVICE_TOOLS.md](DEVICE_TOOLS.md)).
+- Destructive-action confirmation (call/SMS) was originally **Hermes-side** (verbal). Superseded in
+  Phase 7 by the on-device cancel window.
 
 **Stretch (deferred from Phase 0 decision 3 — build only if a concrete need surfaces):**
 - Take the **default dialer** role (`android.app.role.DIALER`) for call screening / in-call UI,
@@ -353,7 +369,7 @@ reboots, and battery optimization.
 - **Standing instructions injection (DONE):** a multi-line "Standing instructions" field in
   Settings (`ServerConfig.instructions`) holding the user's need-to-know context. Injected at the
   start of every turn as a `conversation.item.create` **system** message
-  (`RealtimeClient.sendUserContext`) — *not* `session.update`, which the server owns and rejects.
+  (`RealtimeClient.sendUserContext`) — *not* `session.update`, since the server owns the persona.
   Layers per-user context on top of the server-side persona; tolerant if the server ignores it.
 
 ### Deliverables
@@ -385,8 +401,8 @@ real grant state (e.g. correctly flags battery as the one outstanding item). Ret
 
 ### Scope / tasks
 - Guided onboarding requesting, in order: notifications, mic, then per-feature runtime perms
-  (calls, SMS, contacts) — DONE via the checklist (each row requests on tap). Location is not
-  requested: `ToolRouter.navigate` uses `geo:`/`google.navigation:` intents only, no location perm.
+  (calls, SMS, contacts) — DONE via the checklist (each row requests on tap). Location is requested
+  separately, only when the user turns on location sharing (v0.9); `navigate` itself doesn't need it.
 - **Role/special-access steps that aren't runtime prompts** (§9): deep-link the user to set the app
   as **Digital assistant app**, grant **Notification access** (if using rich music), grant
   **"Display over other apps"** (turn overlay), and set **battery: Unrestricted**. Use `RoleManager`
@@ -475,7 +491,7 @@ the LLM from ambient sound. Fixed before tuning:
     previous step's 64-sample context prepended**; feeding bare `[1, 512]` returns ~0 for all audio.
     Verified live: `speech START p=0.95` on follow-ups, multi-turn held open, "Goodbye" closed at once.
   - *Limit:* mid-utterance patience past the server's ~700 ms endpoint is a server-side
-    `silence_duration_ms` knob — the server owns VAD and rejects client `session.update`.
+    `silence_duration_ms` knob — the server owns VAD configuration.
 - **Destructive-action cancel window (DONE):** `place_call`/`send_sms` fire immediately but pop a
   brief modal countdown ("Calling Mom… ✕ Cancel", `ui/ActionConfirm`, default 3 s via
   `WebhookConfig.confirmDestructiveMs`) and proceed unless cancelled — so the agent can dial without
@@ -595,6 +611,27 @@ start and re-routes on hot-plug, so a paired car's BT SCO is selected automatica
 
 *Decision pending user sign-off (investigate-first outcome): treat Android Auto as out of scope;
 optionally schedule the Bluetooth car-mode verification as a follow-on item.*
+
+---
+
+## v0.9 additions
+
+Delivered after v0.8.0, outside the original phases:
+
+- **Media pause/resume:** transient audio focus pauses other media for the turn.
+- **Thinking state + lock-screen indicator:** `TurnActivity` shows the turn card over the keyguard
+  and lights the screen on a locked wake, where the plain overlay can't draw.
+- **Location sharing (opt-in):** `DeviceLocation` adds the user's position to the session context
+  using platform providers only, rounded to ~1 km unless precise is on. A last-known fix up to 4 h
+  old is used (flagged as possibly outdated past 15 min), and a fresh fix that lands mid-turn is
+  forwarded to the live session.
+- **Contact resolution:** `place_call`/`send_sms` accept contact names, number-type labels, and
+  possessives; `lookup_contact` falls back to fuzzy/phonetic matching (never used to auto-act).
+- **Deterministic call/text intents:** `VoiceIntentParser` runs clear one-shot commands on-device
+  when the name matches exactly one contact; a dedupe guard absorbs the agent's duplicate webhook.
+- **Speaker-ID fix:** the client declares its 24 kHz input rate via `session.update`. Left unset, the
+  server assumed 16 kHz and misread the audio, which collapsed speaker-ID scores.
+- **Custom wake model details:** Settings shows the loaded model's name, size, and load date.
 
 ---
 

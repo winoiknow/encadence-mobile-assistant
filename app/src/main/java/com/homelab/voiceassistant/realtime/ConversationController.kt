@@ -2,10 +2,13 @@ package com.homelab.voiceassistant.realtime
 
 import ai.onnxruntime.OrtEnvironment
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -14,6 +17,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.audio.AudioCapture
 import com.homelab.voiceassistant.audio.AudioPlayer
@@ -23,7 +27,10 @@ import com.homelab.voiceassistant.audio.SileroVad
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
+import com.homelab.voiceassistant.location.DeviceLocation
+import com.homelab.voiceassistant.tools.ToolRouter
 import com.homelab.voiceassistant.tools.WebhookEndpoint
+import com.homelab.voiceassistant.ui.TurnActivity
 import com.homelab.voiceassistant.ui.TurnOverlay
 import com.homelab.voiceassistant.ui.WaveformView
 import com.homelab.voiceassistant.wake.MicArbiter
@@ -32,6 +39,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** Why a turn was started — useful for logging and, later, UI/behavior differences. */
 enum class TurnReason { ASSIST_GESTURE, WAKE_WORD }
@@ -63,11 +72,25 @@ object ConversationController {
     private const val WATCHDOG_TICK_MS = 2_000L
     /** How often the VAD-driven follow-up loop polls for trailing local silence. */
     private const val VAD_POLL_MS = 100L
+    /** When media was playing, wait this long after pausing it before the earcon, so the cue
+     *  lands in silence rather than racing the fade-out (other apps pause asynchronously). */
+    private const val EARCON_SETTLE_MS = 200L
     /** Pre-roll kept while gating the wire, so a follow-up's onset isn't clipped (24 kHz PCM16). */
     private const val GATE_PREROLL_MS = 300
     private const val MAX_GATE_PREROLL_BYTES = 24_000 * 2 * GATE_PREROLL_MS / 1000
     /** Bundled official Silero VAD v5 model. */
     private const val VAD_ASSET = "vad/silero_vad.onnx"
+
+    /** Wire rate of the audio we stream to the server — MUST match [AudioCapture]'s outRate (24 kHz).
+     *  Advertised to the server via session.update so it resamples to its 16 kHz pipeline instead of
+     *  misreading our audio at 16 kHz. */
+    private const val SEND_SAMPLE_RATE = 24_000
+
+    /** A/B switches for the capture DSP that feeds the server's speaker-ID. AEC stays on
+     *  unconditionally (barge-in); NS+AGC default off because they degrade the voiceprint. Set both
+     *  true to rebuild the old all-effects-on path for comparison. */
+    private const val VOICE_EFFECTS_NS = true
+    private const val VOICE_EFFECTS_AGC = true
 
     /**
      * Preferred communication-route devices, best first. External headsets (which carry their own
@@ -91,6 +114,10 @@ object ConversationController {
     private var player: AudioPlayer? = null
     private var audioManager: AudioManager? = null
     private var deviceCallback: AudioDeviceCallback? = null
+    /** Transient audio-focus request held for the turn; pauses other media, abandoned on endTurn. */
+    private var focusRequest: AudioFocusRequest? = null
+    /** Whether media was playing when the turn began — gates the earcon settle delay. */
+    @Volatile private var mediaWasActive = false
     /** On-device VAD; created once (lazily) and reused across turns — reset, not rebuilt, per turn. */
     private var vad: SileroVad? = null
     /** True while VAD is gating the wire — set after a reply (idle/follow-up), cleared on speech. */
@@ -112,20 +139,38 @@ object ConversationController {
     @Volatile private var lastActivityMs = 0L
     /** Waveform hosted by the assist session's own window (set while an assist turn is shown). */
     @Volatile private var sessionWave: WaveformView? = null
+    /** Status label in the assist session's window (set while an assist turn is shown). */
+    @Volatile private var sessionStatus: TextView? = null
+    /** True once the first audio delta of the current response has played — flips Thinking→Speaking. */
+    @Volatile private var audioStarted = false
+    /** Guards against double user-context injection: onSessionReady fires on both session.created and
+     *  the session.updated ACK to our format update. Reset per connection in onConnected, so a
+     *  reconnect still re-injects context once (LAN<->VPN roam). */
+    @Volatile private var contextSent = false
     /** Post-turn wake-suppression window (read from WakeConfig at turn start). */
     @Volatile private var refractoryMs = WakeConfig.DEFAULT_REFRACTORY_MS
     private var reason: TurnReason = TurnReason.ASSIST_GESTURE
 
     /**
-     * Let the assist session register/clear its in-window waveform. Assist turns draw their UI in
-     * the VoiceInteractionSession window (which is on top); wake turns use [TurnOverlay] instead.
+     * Let the assist session register/clear its in-window UI (waveform + status label). Assist turns
+     * draw their UI in the VoiceInteractionSession window (on top); wake turns use [TurnOverlay].
      */
-    fun attachTurnUi(wave: WaveformView?) { sessionWave = wave }
+    fun attachTurnUi(wave: WaveformView?, status: TextView? = null) {
+        sessionWave = wave
+        sessionStatus = status
+    }
 
     // Route turn-state UI to whichever surface is active (overlay for wake, session card for assist).
-    private fun uiListening() { TurnOverlay.listening(); sessionWave?.setListening() }
-    private fun uiSpeaking() { TurnOverlay.speaking(); sessionWave?.setSpeaking() }
+    private fun uiListening() { TurnOverlay.listening(); sessionWave?.setListening(); setSessionStatus("Listening…") }
+    private fun uiThinking() { TurnOverlay.thinking(); sessionWave?.setThinking(); setSessionStatus("Thinking…") }
+    private fun uiSpeaking() { TurnOverlay.speaking(); sessionWave?.setSpeaking(); setSessionStatus("Speaking…") }
     private fun uiLevel(rms: Float) { TurnOverlay.level(rms); sessionWave?.setLevel(rms) }
+
+    /** Status label lives in the session window; update it on the main thread. */
+    private fun setSessionStatus(text: String) {
+        val v = sessionStatus ?: return
+        v.post { v.text = text }
+    }
 
     /** Mark turn activity so the idle watchdog doesn't close an actively-used conversation. */
     private fun touch() { lastActivityMs = SystemClock.elapsedRealtime() }
@@ -221,18 +266,27 @@ object ConversationController {
         active = true
         speaking = false
         responseInFlight = false
+        audioStarted = false
         lastActivityMs = SystemClock.elapsedRealtime()
         this.reason = reason
         val myTurn = ++turnId
+        contextSent = false // new socket this turn; onConnected resets it again on each reconnect
+        // Refresh the "near me" fix (opt-in; no-op if off/ungranted). A cold fix can take tens of
+        // seconds, long after the context went out, so forward it to the session when it lands.
+        DeviceLocation.warm(context) { sendLocationUpdate(context, myTurn) }
 
         // Any failure during setup (audio routing, player, socket) must release the mic and reset
         // state so the wake-word loop recovers — never leave the arbiter latched.
         try {
         MicArbiter.beginExclusive() // make the wake-word loop release the mic for this turn
         routeAudio(context)         // voice-comm path (for AEC); follows the active output device
-        // Wake turns have no other UI, so show the modal overlay. Assist turns draw the same
-        // card in their own (on-top) session window — see AssistantSession.
-        if (reason == TurnReason.WAKE_WORD) TurnOverlay.show(context) { endTurn() }
+        // Wake turns have no other UI, so show the modal indicator. A plain overlay can't draw over
+        // the secure keyguard, so when locked we use the show-when-locked TurnActivity instead;
+        // otherwise the lighter floating overlay. Assist turns draw in their own session window.
+        if (reason == TurnReason.WAKE_WORD) {
+            val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+            if (locked) TurnActivity.show(context) else TurnOverlay.show(context) { endTurn() }
+        }
 
         // Watchdog: ends the turn on prolonged inactivity or an absolute runaway, but NEVER while a
         // response is streaming — so a long tool-driven reply is never cut off mid-sentence.
@@ -260,7 +314,13 @@ object ConversationController {
         // Start capturing immediately and buffer until the socket is ready (pre-roll), so words
         // spoken right after the wake word during the connect gap aren't clipped. The mic is hot
         // now, so cue the user audibly/visually here rather than waiting for session.created.
-        Earcon.playAcknowledge(context)
+        // routeAudio already requested transient audio focus (pausing other media); if media was
+        // playing, let it settle a beat so the chime lands in silence instead of racing the fade.
+        if (mediaWasActive) {
+            scope.launch { delay(EARCON_SETTLE_MS); if (active && turnId == myTurn) Earcon.playAcknowledge(context) }
+        } else {
+            Earcon.playAcknowledge(context)
+        }
         uiListening()
         val cap = AudioCapture(
             onPcm = { bytes ->
@@ -269,22 +329,33 @@ object ConversationController {
             },
             // 16 kHz tap feeds the VAD; null when VAD is off so the resampler isn't even built.
             onPcm16k = turnVad?.let { v -> { samples: ShortArray, n: Int -> v.accept(samples, n) } },
+            // A/B toggle for speaker-ID: NS+AGC off (default) preserves the voiceprint for the
+            // server's speaker embedder; flip both to true to restore the old all-effects-on path.
+            enableNoiseSuppressor = VOICE_EFFECTS_NS,
+            enableAutomaticGainControl = VOICE_EFFECTS_AGC,
         )
         capture = cap
         cap.start(scope)
 
         val callbacks = object : RealtimeClient.Callbacks {
             override fun onConnected() {
-                // This speech2speech server auto-configures the session on connect (it owns the
-                // agent instructions/voice) and rejects a client session.update as an unknown
-                // event. So we send nothing here and wait for session.created before capturing.
+                // Advertise our 24 kHz wire format before any audio. The server owns the persona/
+                // voice/tools, but it does NOT infer our input rate — left unset it assumes its
+                // 16 kHz pipeline rate and misreads our 24 kHz audio (~1.5x pitch shift, which
+                // tanks STT/VAD and speaker-ID). The server deep-merges this and ACKs session.updated.
+                contextSent = false // new connection: re-inject context once on the next ready
+                client?.sendSessionUpdate(SEND_SAMPLE_RATE)
             }
 
             override fun onSessionReady() {
                 // Layer the user's standing context + this device's current webhook endpoint on top
-                // of the server-side persona before any audio. Re-sent on every (re)connect, so a
+                // of the server-side persona before any audio. Once per connection: this fires on
+                // both session.created and our session.updated ACK, but re-fires per (re)connect so a
                 // mid-session roam (LAN <-> VPN) re-advertises the now-reachable address.
-                client?.sendUserContext(buildTurnContext(context, serverConfig.instructions))
+                if (!contextSent) {
+                    client?.sendUserContext(buildTurnContext(context, serverConfig.instructions))
+                    contextSent = true
+                }
                 // Capture has been buffering since startTurn; flush the pre-roll and stream live.
                 // Idempotent, so a backoff reconnect (onSessionReady again) is harmless.
                 capture?.goLive()
@@ -293,6 +364,8 @@ object ConversationController {
             override fun onAudioDelta(pcm24: ByteArray) {
                 pl.write(pcm24)
                 touch()
+                // First audio of the reply: leave the "Thinking…" spinner for the speaking waveform.
+                if (!audioStarted) { audioStarted = true; uiSpeaking() }
                 uiLevel(PcmUtil.rms(pcm24)) // blue: assistant speaking
             }
 
@@ -304,7 +377,9 @@ object ConversationController {
                 if (isCloserPhrase(text)) {
                     Log.i(TAG, "closer phrase detected — ending turn now")
                     endTurn()
+                    return
                 }
+                maybeDeterministicAction(context, text)
             }
 
             override fun onSpeechStarted() {
@@ -323,8 +398,9 @@ object ConversationController {
                 gating = false
                 speaking = true
                 responseInFlight = true // watchdog won't end the turn until the response completes
+                audioStarted = false    // waiting on the agent now — show the thinking spinner
                 touch()
-                uiSpeaking()
+                uiThinking()
             }
 
             override fun onResponseDone() {
@@ -333,6 +409,7 @@ object ConversationController {
                 speaking = false
                 responseInFlight = false
                 touch()
+                sendLocationUpdate(context, myTurn) // a fix that landed mid-response was held back
                 uiListening()
                 if (reason != TurnReason.WAKE_WORD) return
                 // Enter the idle/follow-up phase: gate the wire so background noise can't reach the
@@ -415,9 +492,22 @@ object ConversationController {
         runCatching { client?.close() }; client = null
         runCatching { player?.stop() }; player = null
         runCatching { TurnOverlay.hide() }
+        runCatching { TurnActivity.dismiss() } // finish the over-lockscreen indicator if shown
         runCatching { restoreAudioRoute() }
         // Release the mic but hold off wake detection for the settle window (anti false-wake loop).
         MicArbiter.endExclusive(refractoryMs)
+    }
+
+    /**
+     * Give the live session a newer location than the one in its opening context, if there is one.
+     * Held back while a response is streaming (retried from onResponseDone). Synchronized because
+     * the location callback (main thread) and socket callbacks can both get here.
+     */
+    @Synchronized
+    private fun sendLocationUpdate(context: Context, turn: Int) {
+        if (!active || turnId != turn || !contextSent || responseInFlight) return
+        val c = client ?: return
+        DeviceLocation.updateLine(context)?.let { c.sendUserContext(it) }
     }
 
     /**
@@ -427,13 +517,56 @@ object ConversationController {
      * (VPN-aware) every turn, so roaming is handled. Token is included per the homelab choice.
      */
     private fun buildTurnContext(context: Context, instructions: String): String {
+        val parts = ArrayList<String>()
+        if (instructions.isNotBlank()) parts.add(instructions)
         val wh = WebhookConfig(context)
-        if (!wh.enabled) return instructions
-        val base = WebhookEndpoint.baseUrl(context, wh.port) ?: return instructions
-        val device = "Phone device-tools endpoint for this session: $base " +
-            "(POST /tool/{lookup_contact|place_call|send_sms|music_control|navigate}, " +
-            "header 'Authorization: Bearer ${wh.token}')."
-        return if (instructions.isBlank()) device else "$instructions\n\n$device"
+        if (wh.enabled) {
+            WebhookEndpoint.baseUrl(context, wh.port)?.let { base ->
+                parts.add(
+                    "Phone device-tools endpoint for this session: $base " +
+                        "(POST /tool/{lookup_contact|place_call|send_sms|music_control|navigate}, " +
+                        "header 'Authorization: Bearer ${wh.token}').",
+                )
+            }
+        }
+        DeviceLocation.contextLine(context)?.let { parts.add(it) } // opt-in "near me" origin
+        return parts.joinToString("\n\n")
+    }
+
+    /**
+     * Deterministic on-device intent shortcut: when the transcript is a clear one-shot "call X" /
+     * "text X saying Y" and X resolves to exactly one contact, fire the action on-device instead of
+     * waiting on the agent to emit the webhook (which has been unreliable). The agent keeps running
+     * in parallel; [ToolRouter]'s dedupe guard stops a double call/text if it also fires. Ambiguous
+     * or unresolvable names (and any non-one-shot request) fall through to the agent untouched.
+     */
+    private fun maybeDeterministicAction(context: Context, transcript: String) {
+        if (!WebhookConfig(context).deterministicIntents) return
+        val intent = VoiceIntentParser.parse(transcript) ?: return
+        val app = context.applicationContext
+        scope.launch {
+            val router = ToolRouter(app)
+            when (intent) {
+                is VoiceIntent.Call -> {
+                    val c = router.uniqueContact(intent.name)
+                    if (c == null) {
+                        Log.i(TAG, "deterministic call: '${intent.name}' not a unique contact — leaving to agent")
+                        return@launch
+                    }
+                    Log.i(TAG, "deterministic place_call: '${intent.name}' -> ${c.name}")
+                    router.handle("place_call", buildJsonObject { put("number", c.number) })
+                }
+                is VoiceIntent.Sms -> {
+                    val c = router.uniqueContact(intent.name)
+                    if (c == null) {
+                        Log.i(TAG, "deterministic send_sms: '${intent.name}' not a unique contact — leaving to agent")
+                        return@launch
+                    }
+                    Log.i(TAG, "deterministic send_sms: '${intent.name}' -> ${c.name}")
+                    router.handle("send_sms", buildJsonObject { put("to", c.number); put("body", intent.body) })
+                }
+            }
+        }
     }
 
     /** Spoken closers that end a turn immediately (matched case-insensitively in the transcript). */
@@ -457,6 +590,10 @@ object ConversationController {
     private fun routeAudio(context: Context) {
         val am = context.getSystemService(AudioManager::class.java)
         audioManager = am
+        // Note whether media is playing (gates the earcon settle), then pause it for the turn via
+        // transient audio focus — before the comm-mode switch and the earcon, so the cue is heard.
+        mediaWasActive = am.isMusicActive
+        acquireMediaPause(am)
         am.mode = AudioManager.MODE_IN_COMMUNICATION
         selectBestRoute(am)
 
@@ -492,9 +629,41 @@ object ConversationController {
             deviceCallback?.let { runCatching { am.unregisterAudioDeviceCallback(it) } }
             runCatching { am.clearCommunicationDevice() }
             am.mode = AudioManager.MODE_NORMAL
+            // Abandon focus last, after restoring NORMAL mode, so paused media resumes cleanly.
+            abandonMediaPause(am)
         }
         deviceCallback = null
         audioManager = null
+        mediaWasActive = false
+    }
+
+    /**
+     * Pause other media for the turn via transient audio focus. GAIN_TRANSIENT (not MAY_DUCK) asks
+     * well-behaved media apps to **pause** (not duck); they resume when we abandon it at [endTurn].
+     * On a hard focus loss (e.g. an incoming call grabs audio) we end the turn rather than talk over it.
+     */
+    private fun acquireMediaPause(am: AudioManager) {
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attrs)
+            .setOnAudioFocusChangeListener { change ->
+                if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                    Log.i(TAG, "audio focus lost (interrupted) — ending turn")
+                    endTurn()
+                }
+            }
+            .build()
+        focusRequest = req
+        val res = am.requestAudioFocus(req)
+        Log.i(TAG, "media pause requested (focus res=$res, media was active=$mediaWasActive)")
+    }
+
+    private fun abandonMediaPause(am: AudioManager) {
+        focusRequest?.let { runCatching { am.abandonAudioFocusRequest(it) } }
+        focusRequest = null
     }
 
     private fun deviceTypeName(type: Int): String = when (type) {

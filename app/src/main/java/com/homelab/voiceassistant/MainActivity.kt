@@ -26,6 +26,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.homelab.voiceassistant.config.LocationConfig
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
@@ -46,17 +47,21 @@ class MainActivity : AppCompatActivity() {
     private val wake by lazy { WakeConfig(this) }
     private val store by lazy { WakeModelStore(this) }
     private val webhook by lazy { WebhookConfig(this) }
+    private val location by lazy { LocationConfig(this) }
     private var netCallback: ConnectivityManager.NetworkCallback? = null
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) importCustom { store.importFromUri(uri, displayName(uri)) }
+        if (uri != null) {
+            val name = displayName(uri)
+            importCustom(name) { store.importFromUri(uri, name) }
+        }
     }
 
     // Phase 6: runtime-permission and role requests for the setup checklist. Both just refresh
     // the checklist on return — the OS dialog/screen does the actual granting.
     private val requestPerms = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { refreshSetup() }
+    ) { refreshSetup(); refreshLocationStatus() }
 
     private val requestAssistantRole = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -139,7 +144,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.importUrl).setOnClickListener {
             val u = url.text.toString().trim()
             if (u.isEmpty()) { toast("Enter a model URL first"); return@setOnClickListener }
-            importCustom { store.downloadFromUrl(u) }
+            importCustom(urlLeaf(u)) { store.downloadFromUrl(u) }
         }
         findViewById<Button>(R.id.pickFile).setOnClickListener {
             pickFile.launch(arrayOf("*/*"))
@@ -163,6 +168,23 @@ class MainActivity : AppCompatActivity() {
             if (webhook.enabled) { WebhookService.stop(this); WebhookService.start(this) }
             toast("Token regenerated")
         }
+
+        // Location (opt-in "near me" origin)
+        val locEnabled = findViewById<Switch>(R.id.locationEnabled)
+        val locPrecise = findViewById<Switch>(R.id.locationPrecise)
+        locEnabled.isChecked = location.enabled
+        locPrecise.isChecked = location.precise
+        locEnabled.setOnCheckedChangeListener { _, checked ->
+            location.enabled = checked
+            if (checked && !LOCATION_PERMS.any { granted(it) }) requestPerms.launch(LOCATION_PERMS)
+            refreshLocationStatus()
+        }
+        locPrecise.setOnCheckedChangeListener { _, checked -> location.precise = checked }
+        findViewById<Button>(R.id.locationGrant).setOnClickListener {
+            if (LOCATION_PERMS.any { granted(it) }) toast(getString(R.string.status_granted))
+            else requestPerms.launch(LOCATION_PERMS)
+        }
+        refreshLocationStatus()
 
         wireSetupChecklist()
 
@@ -193,6 +215,7 @@ class MainActivity : AppCompatActivity() {
         // Permissions/roles may have changed in a system screen we launched — re-reflect them.
         refreshSetup()
         refreshToolsUrl()
+        refreshLocationStatus()
     }
 
     override fun onDestroy() {
@@ -311,8 +334,12 @@ class MainActivity : AppCompatActivity() {
         return pm.isIgnoringBatteryOptimizations(packageName)
     }
 
-    /** Run an import on a background thread; on success switch to custom mode and reload. */
-    private fun importCustom(action: () -> WakeModelStore.ImportResult) {
+    /**
+     * Run an import on a background thread; on success switch to custom mode and reload. [label] is
+     * the user-facing name of the model (picked filename or URL leaf), persisted for the status line
+     * since the file itself is stored under the generic [WakeModelStore.CUSTOM_NAME].
+     */
+    private fun importCustom(label: String?, action: () -> WakeModelStore.ImportResult) {
         toast(getString(R.string.wake_importing))
         Thread {
             val result = action()
@@ -320,6 +347,7 @@ class MainActivity : AppCompatActivity() {
                 if (result.ok) {
                     wake.mode = WakeConfig.MODE_CUSTOM
                     wake.customName = WakeModelStore.CUSTOM_NAME
+                    wake.customLabel = label
                     findViewById<RadioGroup>(R.id.wakeMode).check(R.id.rbCustom)
                     refreshWakeStatus()
                     if (wake.enabled) WakeWordService.reload(this)
@@ -333,14 +361,43 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshWakeStatus() {
         val status = findViewById<TextView>(R.id.wakeStatus)
-        val hasCustom = wake.customName != null
-        status.text = getString(if (hasCustom) R.string.wake_custom_active else R.string.wake_no_custom)
+        if (wake.customName == null) {
+            status.text = getString(R.string.wake_no_custom)
+            return
+        }
+        // Show what's actually loaded: the original name (if recorded), plus size + import date read
+        // off the stored file so the line reflects the real on-disk model, not just a saved flag.
+        val name = wake.customLabel ?: getString(R.string.wake_custom_unnamed)
+        val file = java.io.File(store.customDir, WakeModelStore.CUSTOM_NAME)
+        status.text = if (file.exists()) {
+            val kb = (file.length() + 512) / 1024
+            val date = android.text.format.DateFormat.getDateFormat(this).format(java.util.Date(file.lastModified()))
+            getString(R.string.wake_custom_active_named, name, kb, date)
+        } else {
+            // Flagged custom but the file is gone (cleared data / failed copy) — surface it.
+            getString(R.string.wake_custom_missing, name)
+        }
     }
 
     private fun displayName(uri: Uri): String? =
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
+
+    /** Best-effort human name for a model URL: the last non-empty path segment. */
+    private fun urlLeaf(url: String): String? =
+        url.substringBefore('?').trimEnd('/').substringAfterLast('/').ifBlank { null }
+
+    /** Reflect the location share/permission state in the Location section status line. */
+    private fun refreshLocationStatus() {
+        val status = findViewById<TextView?>(R.id.locationStatus) ?: return
+        val ok = LOCATION_PERMS.any { granted(it) }
+        status.text = when {
+            !location.enabled -> "Off — not shared"
+            ok -> "On — " + if (location.precise) "precise" else "approximate (~1 km)"
+            else -> "On — needs location permission (tap Grant)"
+        }
+    }
 
     private fun thresholdText(progress: Int) = "Detection threshold: %.2f".format(progress / 100f)
 
@@ -392,6 +449,11 @@ class MainActivity : AppCompatActivity() {
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE,
             Manifest.permission.SEND_SMS,
+        )
+        // Requested when the user opts into location sharing (FINE; OS may downgrade to coarse).
+        val LOCATION_PERMS = arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
         )
     }
 }

@@ -1,146 +1,136 @@
 # GrapheneOS Voice Assistant
 
-A Google-free, on-device-triggered voice assistant for GrapheneOS that streams
-speech-to-speech to a self-hosted OpenAI-Realtime-compatible server
-(`winoiknow/speech2speech`) and executes phone actions via the model's function-calling.
+A Google-free voice assistant for GrapheneOS. Say the wake word and talk: the phone streams your
+speech to a self-hosted, OpenAI-Realtime-compatible speech-to-speech server
+(`winoiknow/speech2speech`), plays back the spoken reply, and carries out phone actions such as
+calls, texts, music, and navigation.
 
-No Play Services, no FCM, no Google `SpeechRecognizer`, no SafetyNet/Play Integrity anywhere
-in the path.
+There are no Play Services, FCM, Google `SpeechRecognizer`, or SafetyNet/Play Integrity anywhere in
+the path.
 
-## Documents
+## What it does
 
-| File | What it is |
+### Start a conversation
+
+- **Wake word:** say "Hey Jarvis", even with the screen off or the phone locked. Detection runs
+  entirely on the phone (openWakeWord), so no audio leaves it until the wake word fires.
+- **Custom wake word:** import your own openWakeWord `.onnx` model from a file or URL.
+- **Assist gesture:** as the system's Digital assistant app, it also opens from the power-button
+  long-press or whichever assist gesture the phone uses.
+
+A chime tells you the mic is live. You can say the wake word and your request in one breath; speech
+is buffered while the server connection opens.
+
+### Talk naturally
+
+- **Follow-ups:** after a reply it keeps listening for about 4 seconds, so you can continue without
+  repeating the wake word. On-device voice detection (Silero VAD) keeps background noise from
+  holding the conversation open.
+- **Interruptions:** start talking and the assistant stops speaking. Echo cancellation keeps it from
+  hearing itself.
+- **Ending:** say "goodbye", tap **Stop**, or just stay quiet.
+- **On-screen status:** a card shows Listening, Thinking, or Speaking with a live waveform (green for
+  you, blue for the assistant), over any app or the lock screen.
+- **Audio routing:** it uses a connected Bluetooth, wired, or USB headset, otherwise the loudspeaker,
+  and switches if you plug in or disconnect mid-conversation. Playing media pauses and then resumes.
+
+### Control the phone
+
+| Say something like | What happens |
 |---|---|
-| [graphene-assistant-plan.md](graphene-assistant-plan.md) | Technical reference — architecture, manifest, code shapes |
-| [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | Phased delivery plan (Phases 0–8) with exit criteria |
-| [DECISIONS.md](DECISIONS.md) | Locked decisions (wake engine, audio rate, call/SMS depth, identity) |
-| [DEVICE_TOOLS.md](DEVICE_TOOLS.md) | Webhook contract for the Hermes skill (device-tool endpoints + auth) |
-| [REVERSE_CHANNEL_SPEC.md](REVERSE_CHANNEL_SPEC.md) | Shelved design: phone-initiated outbound control channel (alternative to WG inbound webhooks) |
+| "Call Mom" / "Call Mom's mobile" | Finds the contact and places the call |
+| "Text Alex saying I'm running late" | Sends an SMS (never RCS) |
+| "What's Dr. Lee's number?" | Looks up the contact, tolerating misheard names |
+| "Pause the music" / "Next track" | Controls whichever media app is active |
+| "Navigate to 123 Main St" | Opens directions in your maps app |
 
-## Status
+- **Cancel window:** calls and texts show a 3-second countdown with a **Cancel** button first.
+- **How actions run:** the server's agent calls a token-protected webhook on the phone. Clear
+  "call…" and "text… saying…" requests that match exactly one contact are also handled directly on
+  the phone, with duplicates suppressed.
 
-**Phase 3 — Wake word (openWakeWord): complete.** Hands-free "Hey Jarvis" on a GrapheneOS
-Pixel 8 Pro starts a realtime turn fully offline at rest. `WakeWordService` (mic FGS, started
-from `onReady`) captures 48 kHz → 48→16 kHz → `OpenWakeWordDetector` (mel → embedding →
-classifier ONNX chain on onnxruntime 1.26, 16 KB-aligned). A `MicArbiter` hands the mic between
-wake and realtime capture so they never collide. The wake model is the bundled built-in
-(`hey_jarvis`) or a **custom `.onnx`** imported on-device by **file pick or URL** (validated,
-copied into app storage), selectable in Settings with a detection-threshold slider.
+The agent must be set up to call these webhooks. See [DEVICE_TOOLS.md](DEVICE_TOOLS.md).
 
-Phases 0 (foundations), 1 (assistant role), and 2 (realtime s2s socket; on-device server config)
-are also complete.
+### Know your context
 
-**Phase 4 — Device tools (webhooks): device side complete.** Because the realtime harness can't
-forward function calls to the client, device actions arrive as **token-secured webhooks** from the
-Hermes agent to an on-device HTTP server (`WebhookService`/NanoHTTPD on port 8767). `ToolRouter`
-implements `lookup_contact`, `place_call`, `send_sms`, `music_control`, `navigate` per
-[DEVICE_TOOLS.md](DEVICE_TOOLS.md). Verified live over the LAN via `curl` (health, 401 on bad
-token, `lookup_contact`, `music_control`). The Hermes-side skill that calls these webhooks is the
-remaining integration (user-owned; build against [DEVICE_TOOLS.md](DEVICE_TOOLS.md)). Next: Phase 5
-(hardening).
+- **Standing instructions:** facts and preferences you write once (your name, home, how you like
+  answers), sent at the start of every conversation.
+- **Location (optional, off by default):** shares your position for "near me" and "where am I"
+  requests, rounded to about 1 km unless you turn on precise location. Older positions are marked as
+  possibly outdated, and a fresh one is sent mid-conversation if it arrives.
 
-**Roaming-aware endpoint:** because a phone is only inbound-reachable over a routable overlay, the
-app resolves its webhook address **VPN-aware** (`WebhookEndpoint`): the WireGuard overlay IP when
-away (`via VPN`), the LAN IP at home (`via LAN`). It shows this in Settings (refreshing on network
-change) and **injects the current base URL + token into the session context each turn**, so Hermes
-always calls back the right device at its current address — multi-device safe.
+General knowledge, web lookups, home control, and the assistant's voice and personality all come from
+your server and its agent, not this app.
 
-**Phase 5 (in progress) — AEC / turn-taking + UX visibility: done.** The realtime turn is now a
-full-duplex VoIP path: capture on `VOICE_COMMUNICATION` with
-`AcousticEchoCanceler`/`NoiseSuppressor`/`AGC`, playback on the `VOICE_COMMUNICATION` usage (the AEC
-far-end reference). The assistant's own audio is cancelled before the server's VAD sees it
-(verified: `speech_started: 0` during playback), so turns auto-close ~6 s after the last response —
-staying open through tool-driven multi-response turns. A watchdog ends a turn only on prolonged
-**inactivity** (60 s idle backstop) or an absolute runaway guard (15 min), and **never while a
-response is streaming**, so long tool-driven replies are not cut off mid-sentence. An **acknowledge
-chime** fires as the mic goes hot and audio routes to the **loudspeaker** (not the earpiece).
+### Keep running
 
-UX visibility added before onboarding: an **adaptive launcher icon** (mic + soundwaves) ships in
-the APK; a floating **turn-status overlay** (`TurnOverlay`/`WaveformView`,
-`TYPE_APPLICATION_OVERLAY`) shows a waveform over any app — **green** while hearing the user, **blue**
-while the assistant speaks (needs "Display over other apps", offered in Settings); and a **Standing
-instructions** field injects per-user need-to-know context at turn start via
-`conversation.item.create` (system message — not `session.update`, which the server rejects).
+- Wake-word listening and the webhook server restart after a reboot, once you unlock the phone.
+- Dropped connections are retried automatically during a conversation.
+- The phone tells the server its current address each time, so actions work on home Wi-Fi or over
+  WireGuard. The app must be included in the tunnel's per-app list.
 
-**Phase 5 hardening — complete.** `RealtimeClient` now reconnects on a transient socket drop with
-bounded exponential backoff (500 ms→8 s, 5 tries) transparently to the turn; a clean/server close
-stays terminal. Boot-restart is verified on a real reboot: the wake **microphone** FGS is restored
-by the assistant role's `onReady` (the only legal mic-FGS start at boot), and the `specialUse`
-webhook server by a `BootReceiver`. A **battery-unrestricted** control
-(`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) is in Settings. **Key onboarding finding:** the app must be
-bound as the system **VoiceInteractionService** (`secure voice_interaction_service`), not merely the
-assist-role holder, or the wake listener won't auto-restart at boot — Phase 6 must route the user
-through *Settings → Default apps → Digital assistant app* (which sets both).
+## How it works
 
-**Android Auto** was investigated and ruled out of scope (Google-dependent, no third-party voice
-slot — see [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) Phase 8); a Bluetooth "car mode" is the
-fitting alternative.
+```
+ Phone                                               Your server
+ wake word / assist gesture
+   -> mic -> echo cancel -> 24 kHz audio -- WSS -->  speech2speech -> agent
+ speaker  <----------- 24 kHz audio ------- WSS ---       |
+ webhook server :8767  <------------ HTTP + token --------+  calls, texts, music, ...
+```
 
-**Phase 6 — onboarding & permissions: core flow done.** A **"Setup & permissions" checklist** at
-the top of the settings screen is both the first-run onboarding and the ongoing status surface:
-Digital assistant (role picker + `voice_interaction_service` binding check), Microphone,
-Notifications, Phone actions (contacts·calls·SMS, pre-granted for the webhook tools), Display over
-other apps, and Unrestricted battery. Each row shows ✓/required with a one-tap fix
-(`RequestMultiplePermissions`, `RoleManager`, or the relevant Settings intent) — **no more adb
-grants**. Verified on-device that the checklist mirrors real grant state. Remaining: a clean-device
-end-to-end walkthrough and optional "test connection" buttons.
+**What leaves the phone:** during a conversation, your server receives the audio, your standing
+instructions, the webhook address and token (if device tools are on), and your location (if sharing
+is on). Contact matches are returned when the agent looks someone up. Webhooks use plain HTTP, so
+keep them to a trusted LAN or the WireGuard tunnel.
 
-**Phase 7 — turn-control safety (in progress).** Prompted by a live false-wake loop: the turn UI is
-now a **centered modal** — dimmed scrim + a card with status, animated waveform, and a large red
-**Stop** button that hard-cancels the turn. The card is hosted on whichever window is on top:
-`TurnOverlay` (`TYPE_APPLICATION_OVERLAY`) for wake-word turns, and **inside the VoiceInteractionSession
-content view** for assist-gesture turns (that session window greys the screen and sits above the
-overlay, so the Stop button must live in it — fixing an observed "can't tap stop"). A spoken
-**"goodbye"** closer (matched from the server's `input_audio_transcription.completed`) ends the turn
-immediately and recycles the socket instead of leaving the mic hot through the 6 s follow-up window.
+## Get started
 
-False-accept hardening: a **consecutive-frame debounce** (reject single-frame spikes) and a
-**post-turn refractory/settle** window (discard + reset detection briefly after a turn so trailing
-audio can't re-trigger), both tunable in Settings alongside the threshold. A **pre-roll buffer**
-captures from turn start and flushes the connect-gap audio on `session.created`, so one-breath
-openings ("Hey Jarvis, what's the weather") aren't clipped. Remaining Phase 7: an empirical
-threshold/debounce sweep with documented numbers.
+You need a Pixel running GrapheneOS (Android 13 / API 33 or later), a reachable speech2speech server,
+and, for navigation, a maps app such as Organic Maps or OsmAnd.
 
-**Observed s2s event dialect** (pinned during Phase 2; the client is tolerant but for reference):
-the server emits `session.created` (no `session.updated`), `input_audio_buffer.speech_started/stopped`,
-`conversation.item.input_audio_transcription.completed`, `response.created`,
-`response.output_audio.delta` (audio payload in `delta`), `response.output_audio.done`,
-`response.output_audio_transcript.done`, `response.done`. It **rejects** a client `session.update`
-(`unknown_or_invalid_event`) — the session is configured server-side.
+Follow [INSTALL.md](INSTALL.md) to install the APK and set it up. A checklist in the app's settings
+walks through each permission. Server details are entered on the phone, not built into the APK.
 
-## Build & run
+## Build from source
 
-Requires Android Studio (2026.1.1 verified; bundles JDK 17 + Gradle). On a non-rooted machine you
-do not need a separate JDK/SDK install.
+1. Open the project in Android Studio, which supplies the JDK and SDK and writes the SDK path to
+   `local.properties`.
+2. Optionally, add `s2s.host`, `s2s.model`, and `s2s.token` to `local.properties` to pre-fill the
+   server settings in debug builds. See `local.properties.example`. The file is git-ignored, but the
+   values are compiled into debug APKs, so don't share those. Release builds leave them blank.
+3. Run the `app` configuration on a connected phone, or use the command line (needs JDK 17):
 
-1. **Open the project** in Android Studio (`File → Open` → this folder). On first sync, Android
-   Studio generates the Gradle wrapper jar (`gradle/wrapper/gradle-wrapper.jar`) and writes the
-   SDK path into `local.properties`.
-2. **Configure secrets:** copy `local.properties.example` to `local.properties` and fill in
-   `s2s.host` / `s2s.model` / `s2s.token`. (`local.properties` is git-ignored.) These are
-   surfaced as `BuildConfig.S2S_HOST/MODEL/TOKEN`. They are unused until Phase 2 — an empty
-   value still builds.
-3. **Run** the `app` configuration on a connected GrapheneOS device, or build and sideload:
    ```
-   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ./gradlew :app:installDebug
    ```
-
-### Phase 0 device-side prerequisites (one-time, your hands)
-
-- A Pixel running **GrapheneOS** (SDK 33+), USB debugging on; confirm the per-app **Network**
-  toggle is granted (default).
-- Install **Organic Maps** or **OsmAnd** from **F-Droid** (used for `geo:` / `google.navigation:`
-  intents starting in Phase 4).
 
 ## Project layout
 
 ```
 app/src/main/java/com/homelab/voiceassistant/
-  MainActivity.kt        Phase 0 launcher (toolchain proof)
-  audio/                 Phase 2 — 48 kHz capture + 48→24 / 48→16 resamplers, 24 kHz playback
-  voice/                 Phase 1 — VoiceInteractionService trio (Digital assistant role)
-  realtime/              Phase 2 — RealtimeClient (OkHttp WS) + ConversationController
-  wake/                  Phase 3 — openWakeWord detector + mic FGS
-  tools/                 Phase 4 — ToolRouter + phone-action tools
-  media/                 Phase 4 (optional) — NotificationListener rich media control
+  MainActivity.kt    Settings screen and setup checklist
+  BootReceiver.kt    Restarts the webhook server after a reboot
+  audio/             Capture, resampling, playback, chime, voice detection
+  config/            On-device settings
+  location/          Optional location sharing
+  realtime/          Server connection, conversation control, on-device call/text commands
+  tools/             Webhook server and phone actions
+  ui/                Status card, lock-screen view, cancel window
+  voice/             Digital assistant integration
+  wake/              Wake-word detection and microphone hand-off
+  media/             Placeholder for richer media control (not implemented)
 ```
+
+## Documents
+
+| File | What it is |
+|---|---|
+| [INSTALL.md](INSTALL.md) | Installation, setup, and tuning |
+| [DEVICE_TOOLS.md](DEVICE_TOOLS.md) | Webhook contract for the server's agent |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes |
+| [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | Development phases, status, and findings |
+| [DECISIONS.md](DECISIONS.md) | Key design decisions |
+| [TEST_MATRIX.md](TEST_MATRIX.md) | Acceptance tests |
+| [graphene-assistant-plan.md](graphene-assistant-plan.md) | Original technical reference |
+| [REVERSE_CHANNEL_SPEC.md](REVERSE_CHANNEL_SPEC.md) | Shelved design for a phone-initiated control channel |

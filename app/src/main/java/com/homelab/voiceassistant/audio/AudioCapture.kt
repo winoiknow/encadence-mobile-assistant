@@ -36,6 +36,16 @@ class AudioCapture(
      * regardless of pre-roll gating — used by the on-device VAD. Null disables the tap.
      */
     private val onPcm16k: ((ShortArray, Int) -> Unit)? = null,
+    /**
+     * Platform voice DSP toggles. AcousticEchoCanceler is **always** enabled (it cancels the
+     * assistant's own playback before it reaches the server VAD — the barge-in fix). NoiseSuppressor
+     * and AutomaticGainControl default **off**: both warp the spectral envelope / energy dynamics
+     * that the server's speaker-ID embedder keys on, dropping verification scores (AGC and NS were
+     * measured tanking cosine scores to ~0.1–0.2 vs ~0.5+ on a raw-mic reference). Flip these to
+     * `true` to A/B the old all-effects-on behavior.
+     */
+    private val enableNoiseSuppressor: Boolean = false,
+    private val enableAutomaticGainControl: Boolean = false,
 ) {
     private val factor = captureRate / outRate
     private val resampler = AudioResampler(factor)
@@ -123,7 +133,11 @@ class AudioCapture(
         }
     }
 
-    /** Attach platform voice DSP (AEC/NS/AGC) to the capture session; returns them for release. */
+    /**
+     * Attach platform voice DSP to the capture session; returns them for release. AEC is always on;
+     * NS/AGC are gated by [enableNoiseSuppressor]/[enableAutomaticGainControl] (off by default —
+     * they degrade speaker-ID; see the constructor KDoc).
+     */
     private fun enableVoiceEffects(sessionId: Int): List<AudioEffect> {
         val effects = mutableListOf<AudioEffect>()
         if (AcousticEchoCanceler.isAvailable()) {
@@ -132,12 +146,15 @@ class AudioCapture(
         } else {
             Log.w(TAG, "AcousticEchoCanceler not available on this device")
         }
-        if (NoiseSuppressor.isAvailable()) {
+        if (enableNoiseSuppressor && NoiseSuppressor.isAvailable()) {
             NoiseSuppressor.create(sessionId)?.let { it.enabled = true; effects += it }
+            Log.i(TAG, "NoiseSuppressor enabled")
         }
-        if (AutomaticGainControl.isAvailable()) {
+        if (enableAutomaticGainControl && AutomaticGainControl.isAvailable()) {
             AutomaticGainControl.create(sessionId)?.let { it.enabled = true; effects += it }
+            Log.i(TAG, "AutomaticGainControl enabled")
         }
+        Log.i(TAG, "voice effects: AEC=on NS=$enableNoiseSuppressor AGC=$enableAutomaticGainControl")
         return effects
     }
 

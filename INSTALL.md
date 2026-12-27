@@ -113,6 +113,21 @@ Defaults work well; tune in Settings if needed:
 - For navigation: install **Organic Maps** or **OsmAnd** from F-Droid (the `navigate` tool opens
   whichever handles the geo intent).
 
+### Location sharing (optional, off by default)
+
+Settings → **Location** → "Share my location with the assistant" lets the agent answer "near me",
+nearby-place, and recommendation requests. When on (and the location permission is granted), the
+app injects your current position into the session context **each turn**.
+
+- **Privacy:** off by default; coordinates are sent to your s2s server only while the toggle is on.
+  "Precise location" off (the default) rounds to **~1 km** before sending; on sends full precision.
+  Coordinates are never written to disk or logs (logs show only precision/age/accuracy).
+- **Google-free:** uses the platform location providers only (no Play Services). Indoors with GPS
+  cold and network-location disabled, there may be no fix to share until you get one outdoors. Each
+  turn starts with the last known position (up to 4 h old, flagged to the agent as possibly outdated
+  past 15 min) and requests a fresh fix, which is sent mid-conversation if it arrives in time.
+- Reverse-geocoding and place search happen **server-side** (on your agent), not on the phone.
+
 ---
 
 ## 6. Verify it works

@@ -48,7 +48,12 @@ skill against; the Android side implements exactly these endpoints.
 // response
 { "ok": true, "matches": [ { "name": "Mom", "number": "+15551234567", "type": "mobile" } ] }
 ```
-Returns 0+ matches so Hermes can disambiguate verbally before calling.
+Returns 0+ matches so Hermes can disambiguate verbally before calling. Matching is exact-substring
+first; if that finds nothing it falls back to **fuzzy/phonetic** matching (edit-distance + Soundex,
+length-weighted toward distinctive surnames) so an STT misspelling — e.g. `"Philip Zaprazelka"` for
+contact *Phillip Zaprzalka* — still surfaces the right person as a candidate. This fuzziness is
+**scoped to `lookup_contact` only**: `place_call`/`send_sms` resolve names exactly, so a loose guess
+never auto-dials or auto-texts the wrong person — fall back to `lookup_contact` to disambiguate.
 
 ### 2. `place_call` — start a phone call
 `POST /tool/place_call`
@@ -62,11 +67,15 @@ Returns 0+ matches so Hermes can disambiguate verbally before calling.
 ### 3. `send_sms` — send a text message
 `POST /tool/send_sms`
 ```jsonc
-// request
-{ "to": "+15551234567", "body": "On my way" }
+// request — "to" may be a number OR a contact name (resolved on-device, like place_call)
+{ "to": "+15551234567", "body": "On my way" }   // or: { "to": "Mom", "body": "On my way" }
 // response
-{ "ok": true }
+{ "ok": true, "to": "+15551234567" }
 ```
+**Transport is classic SMS/MMS, never RCS.** Android exposes no third-party API to send RCS (it's
+internal to Google Messages / carrier clients), and on a Google-free GrapheneOS build RCS generally
+isn't provisioned at all. Sending into a thread that was previously RCS therefore appears as an
+SMS/MMS message and the messaging app may downgrade that thread to SMS — expected, not a fault.
 
 ### 4. `music_control` — control media playback
 `POST /tool/music_control`
@@ -86,6 +95,22 @@ Returns 0+ matches so Hermes can disambiguate verbally before calling.
 { "ok": true }
 ```
 
+## Deterministic on-device intent shortcut
+
+Independently of the agent, the phone watches each turn's transcript for a **clear one-shot command**
+and fires the action itself — so a call/text still happens even if the agent fails to emit the tool:
+
+- **"call NAME"** (also *phone / dial / ring*) → `place_call`.
+- **"text NAME saying BODY"** (also *message NAME …*, *send a message to NAME that …*, *NAME: BODY*)
+  → `send_sms` with the inline body.
+
+It only fires when **NAME resolves to exactly one contact** (exact resolver — labels/possessives
+tolerated, but no fuzzy guessing on a destructive action); ambiguous, unresolvable, or multi-step
+requests ("send a text to NAME" with no body) fall through to the agent untouched. The cancel-window
+still applies. If both the device and the agent fire the same action, a **dedupe guard** (8 s, by
+resolved number) suppresses the duplicate, so there's no double call/text. Controlled by
+`WebhookConfig.deterministicIntents` (on by default).
+
 ## Health
 
 `GET /health` → `200 { "ok": true, "tools": ["lookup_contact","place_call","send_sms","music_control","navigate"] }`
@@ -104,3 +129,7 @@ Returns 0+ matches so Hermes can disambiguate verbally before calling.
 - `place_call` resolves a contact `name` itself (it returns the first match), so a single
   `place_call({"name":"Mom"})` is enough — only use `lookup_contact` first when you need to
   disambiguate multiple matches or speak the candidates.
+- Both `place_call` (`name`) and `send_sms` (`to`) resolve a contact name on-device and are
+  **tolerant of number-type labels and possessives** — `"Mom"`, `"Mom mobile"`, `"Mom's mobile"`,
+  and `"Moms mobile"` all resolve to the contact *Mom* (and prefer that number type when given). So
+  there's no need to strip the label before calling; pass the name as spoken.

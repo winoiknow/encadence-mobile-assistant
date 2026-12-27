@@ -28,6 +28,16 @@ class WebhookConfig(context: Context) {
         get() = prefs.getLong(KEY_CONFIRM_MS, DEFAULT_CONFIRM_MS)
         set(v) = prefs.edit().putLong(KEY_CONFIRM_MS, v).apply()
 
+    /**
+     * Deterministic on-device intent shortcut: when the user clearly says "call X" / "text X
+     * saying Y" and X resolves to exactly one contact, the device fires the action itself instead of
+     * waiting on the agent to emit the webhook (which has proven unreliable). The cancel-window still
+     * applies, and a dedupe guard stops the agent double-firing. On by default.
+     */
+    var deterministicIntents: Boolean
+        get() = prefs.getBoolean(KEY_DETERMINISTIC, true)
+        set(v) = prefs.edit().putBoolean(KEY_DETERMINISTIC, v).apply()
+
     /** Bearer token; generated and persisted on first read. */
     val token: String
         get() = prefs.getString(KEY_TOKEN, null) ?: generateToken().also {
@@ -51,5 +61,6 @@ class WebhookConfig(context: Context) {
         private const val KEY_PORT = "port"
         private const val KEY_TOKEN = "token"
         private const val KEY_CONFIRM_MS = "confirm_destructive_ms"
+        private const val KEY_DETERMINISTIC = "deterministic_intents"
     }
 }

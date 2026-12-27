@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to the GrapheneOS voice assistant app are documented here.
+
+---
+
+## [0.9.0-rc1] — 2026-12-26
+
+### Added
+
+- **Optional location sharing** for "near me" requests: off by default, rounded to ~1 km unless
+  precise is on, platform location providers only.
+- **On-device call/text commands:** clear "call NAME" and "text NAME saying …" requests run directly
+  on the phone when the name matches exactly one contact; duplicates from the agent are suppressed.
+- **Better contact matching:** calls and texts accept names with labels ("Mom's mobile"), texts accept
+  a contact name, and `lookup_contact` tolerates misheard names.
+- **Lock-screen turn card and Thinking state:** a locked or screen-off wake now lights the screen and
+  shows the turn card.
+- **Media pause/resume:** playing media pauses during a conversation and resumes afterwards.
+- **Custom wake model details** (name, size, load date) in Settings.
+
+### Fixed
+
+- **Speaker-ID scores collapsing on-device (~0.10–0.28 vs ~0.5+ from the Linux agent).**
+  The app streamed 24 kHz PCM to the s2s `/realtime` server but never advertised the rate, so the
+  server fell back to its 16 kHz pipeline default and read our audio ~1.5× pitch/speed-shifted —
+  wrecking the ECAPA voiceprint (and degrading STT/VAD). The client now sends a `session.update`
+  declaring `audio/pcm @ 24000` on connect, before any audio
+  (`RealtimeClient.sendSessionUpdate` → `ConversationController.onConnected`), mirroring the Linux
+  agent's non-native path; the server deep-merges it and ACKs `session.updated`. Speaker-ID now
+  scores ~0.5–0.6 on-device, matching the Linux agent. Removed the incorrect "server rejects a
+  client session.update" assumption that had left the rate unadvertised.
+
+### Changed
+
+- **Location sharing no longer misses the first turn after idle.** A fresh fix that lands after the
+  opening context is now sent to the live session (held until any streaming reply finishes), and a
+  last-known fix up to 4 h old is sent flagged as possibly outdated; previously anything older than
+  15 min was dropped and late fixes only helped the next turn.
+- **Capture DSP is now configurable.** `AudioCapture` gained `enableNoiseSuppressor` /
+  `enableAutomaticGainControl` flags (driven by `VOICE_EFFECTS_NS` / `VOICE_EFFECTS_AGC` in
+  `ConversationController`) so the platform voice effects can be A/B'd against speaker-ID.
+  `AcousticEchoCanceler` remains unconditional (the barge-in echo reference). With the rate fix in
+  place, NoiseSuppressor + AGC do not measurably degrade the voiceprint (~0.56 / ~0.48 with them on),
+  so both stay enabled. Capture now logs the active effect set each turn.
+
+### Security
+
+- Release builds no longer compile in the `s2s.*` values from the builder's `local.properties`.
+
+### Internal
+
+- Per-connection user-context injection is deduped (`contextSent`): `onSessionReady` now fires on
+  both `session.created` and the new `session.updated` ACK, but context is sent once per connection
+  and still re-injected on each reconnect (LAN ↔ VPN roam).
