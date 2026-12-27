@@ -4,7 +4,20 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ---
 
-## [0.9.0-rc1] — 2026-06-27
+## [0.9.0-rc1] — 2026-12-26
+
+### Added
+
+- **Optional location sharing** for "near me" requests: off by default, rounded to ~1 km unless
+  precise is on, platform location providers only.
+- **On-device call/text commands:** clear "call NAME" and "text NAME saying …" requests run directly
+  on the phone when the name matches exactly one contact; duplicates from the agent are suppressed.
+- **Better contact matching:** calls and texts accept names with labels ("Mom's mobile"), texts accept
+  a contact name, and `lookup_contact` tolerates misheard names.
+- **Lock-screen turn card and Thinking state:** a locked or screen-off wake now lights the screen and
+  shows the turn card.
+- **Media pause/resume:** playing media pauses during a conversation and resumes afterwards.
+- **Custom wake model details** (name, size, load date) in Settings.
 
 ### Fixed
 
@@ -30,6 +43,10 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
   `AcousticEchoCanceler` remains unconditional (the barge-in echo reference). With the rate fix in
   place, NoiseSuppressor + AGC do not measurably degrade the voiceprint (~0.56 / ~0.48 with them on),
   so both stay enabled. Capture now logs the active effect set each turn.
+
+### Security
+
+- Release builds no longer compile in the `s2s.*` values from the builder's `local.properties`.
 
 ### Internal
 
