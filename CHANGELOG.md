@@ -13,7 +13,9 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
   under Device tools. The webhook stays the default.
 - **Protection badge** in the assistant view, showing how the conversation and phone actions are
   protected. Tap it for details.
-- Unit tests for the tools server connection, pairing and the badge.
+- **Texts must be yours.** If a text shares no words with what you said, the phone refuses it and has the
+  agent ask you first. Once you've answered, it goes through.
+- Unit tests for the tools server connection, pairing, the badge and the text check.
 
 ### Changed
 

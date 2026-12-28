@@ -27,6 +27,7 @@ import com.homelab.voiceassistant.config.ToolsServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.location.DeviceLocation
+import com.homelab.voiceassistant.tools.MessageGuard
 import com.homelab.voiceassistant.tools.ToolRouter
 import com.homelab.voiceassistant.tools.ToolsLink
 import com.homelab.voiceassistant.tools.WebhookEndpoint
@@ -269,6 +270,7 @@ object ConversationController {
         lastActivityMs = SystemClock.elapsedRealtime()
         this.reason = reason
         val myTurn = ++turnId
+        MessageGuard.shared.reset()
         sessionCode = ToolsLink.channel?.startConversation()
         contextSent = false // new socket this turn; onConnected resets it again on each reconnect
         // Refresh the "near me" fix (opt-in; no-op if off/ungranted). A cold fix can take tens of
@@ -382,6 +384,7 @@ object ConversationController {
             override fun onUserTranscript(text: String) {
                 touch()
                 Log.i(TAG, "user transcript: \"$text\"")
+                MessageGuard.shared.heard(text)
                 // Spoken closer ("goodbye") ends the turn at once and recycles the socket, instead
                 // of leaving the mic hot for the follow-up window where background noise can loop.
                 if (isCloserPhrase(text)) {
@@ -536,6 +539,7 @@ object ConversationController {
         if (message.lowercase().trimEnd('.', '!') in CLOSERS) { endTurn(); return }
         heardUser = true
         followupGen++ // cancel any pending follow-up close
+        MessageGuard.shared.heard(message)
         TurnUi.userTyped(message)
         typed.add(message)
         player?.flush() // like barge-in: stop talking at once

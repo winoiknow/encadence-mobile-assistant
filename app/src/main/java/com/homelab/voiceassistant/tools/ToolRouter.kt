@@ -115,6 +115,10 @@ class ToolRouter(private val appContext: Context) {
             label = c.name
             c.number
         }
+        if (!MessageGuard.shared.allows("$toArg $label", body)) {
+            Log.i(TAG, "send_sms: refused, not the user's words")
+            return err(MessageGuard.REFUSAL)
+        }
         if (!claimAction("send_sms", number)) {
             Log.i(TAG, "send_sms: deduped (already texting $number)")
             return buildJsonObject { put("ok", true); put("to", number); put("deduped", true) }
