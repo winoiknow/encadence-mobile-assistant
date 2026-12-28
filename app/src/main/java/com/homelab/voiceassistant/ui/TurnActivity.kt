@@ -1,6 +1,7 @@
 package com.homelab.voiceassistant.ui
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -42,6 +43,7 @@ import com.homelab.voiceassistant.realtime.ConversationController
  */
 class TurnActivity : Activity() {
     private lateinit var title: TextView
+    private lateinit var badge: TextView
     private lateinit var greeting: TextView
     private lateinit var scroll: ScrollView
     private lateinit var list: LinearLayout
@@ -99,6 +101,11 @@ class TurnActivity : Activity() {
         voiceRow.visibility = if (typing) View.GONE else View.VISIBLE
         typeRow.visibility = if (typing) View.VISIBLE else View.GONE
 
+        val protection = Protection.summary(this).overall
+        badge.text = protection.label
+        badge.setTextColor(protection.color)
+        badge.compoundDrawablesRelative[0]?.setTint(protection.color)
+
         val lines = TurnUi.lines
         greeting.text = if (locked && lines.isNotEmpty()) "Conversation text is hidden while locked" else "How can I help?"
         greeting.textSize = if (locked && lines.isNotEmpty()) 17f else 34f
@@ -150,6 +157,13 @@ class TurnActivity : Activity() {
         })
     }
 
+    private fun explainProtection() {
+        TurnUi.touch()
+        val s = Protection.summary(this)
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(s.overall.label).setMessage(s.detail).setPositiveButton("OK", null).show()
+    }
+
     private fun showTyping(on: Boolean) {
         TurnUi.setTyping(on)
         update()
@@ -181,8 +195,17 @@ class TurnActivity : Activity() {
             addView(shrink, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START))
             addView(title, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
         }, LinearLayout.LayoutParams(MATCH_PARENT, dp(48)))
+        badge = text(13f, INK, "", true).apply {
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            setPadding(dp(16), 0, dp(16), 0)
+            compoundDrawablePadding = dp(6)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(getDrawable(R.drawable.ic_lock)?.mutate(), null, null, null)
+            setOnClickListener { explainProtection() }
+        }
+        root.addView(badge, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
         root.addView(WaveView(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
-            LinearLayout.LayoutParams(MATCH_PARENT, dp(104)).apply { topMargin = dp(8) })
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(104)))
 
         greeting = text(34f, INK, "How can I help?", true).apply { gravity = Gravity.CENTER }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM }

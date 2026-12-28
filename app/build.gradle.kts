@@ -27,8 +27,8 @@ android {
         applicationId = "com.homelab.voiceassistant"
         minSdk = 33          // Pixels on current GrapheneOS are 33+; 34/35 fine
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.9.0"
+        versionCode = 11
+        versionName = "0.10.0"
 
         // Target is exclusively arm64 Pixels on GrapheneOS, so ship only that ABI.
         // onnxruntime-android otherwise bundles 4 ABIs; this roughly halves the APK.
@@ -101,4 +101,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.onnxruntime.android)          // Phase 3 — openWakeWord
     implementation(libs.nanohttpd)                     // Phase 4 — device-tools webhook server
+    implementation(libs.zxing.embedded)               // scans the tools server's pairing QR code
+
+    testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
 }

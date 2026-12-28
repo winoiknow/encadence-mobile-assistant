@@ -1,5 +1,7 @@
 # Reverse Device Channel — Design Spec (shelved)
 
+> **Replaced** by the Device-Tools-Server project and `tools/DeviceChannel.kt`. Kept for background.
+
 **Status: NOT implemented. Held for future use.** The shipping design reaches the phone via an
 **inbound webhook over a WireGuard tunnel** (the phone has a stable overlay IP; Hermes POSTs to it —
 see [DEVICE_TOOLS.md](DEVICE_TOOLS.md)). That works and is the current path. This document specs an

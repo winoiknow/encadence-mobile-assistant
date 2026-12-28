@@ -22,6 +22,7 @@ import com.homelab.voiceassistant.audio.AudioResampler
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.realtime.ConversationController
 import com.homelab.voiceassistant.realtime.TurnReason
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Always-listening wake-word microphone foreground service (DECISIONS.md decision 1; source §6).
@@ -34,9 +35,11 @@ import com.homelab.voiceassistant.realtime.TurnReason
  */
 class WakeWordService : Service() {
     @Volatile private var running = false
-    @Volatile private var reloading = false
     private var thread: Thread? = null
-    @Volatile private var detector: WakeWordDetector? = null
+    /** Used and closed only by the capture thread, so it can't be closed in the middle of scoring. */
+    private var detector: WakeWordDetector? = null
+    /** A rebuilt detector waiting for the capture thread to swap it in. */
+    private val replacement = AtomicReference<WakeWordDetector?>()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,7 +61,7 @@ class WakeWordService : Service() {
         }
 
         try {
-            buildDetector()
+            detector = buildDetector()
         } catch (t: Throwable) {
             Log.e(TAG, "failed to build wake detector: ${t.message}", t)
             stopSelf()
@@ -71,11 +74,11 @@ class WakeWordService : Service() {
         return START_STICKY
     }
 
-    private fun buildDetector() {
+    private fun buildDetector(): WakeWordDetector {
         val env = OrtEnvironment.getEnvironment()
         val store = WakeModelStore(this)
         val config = WakeConfig(this)
-        detector = OpenWakeWordDetector(
+        return OpenWakeWordDetector(
             env = env,
             melModel = store.melModel(),
             embeddingModel = store.embeddingModel(),
@@ -87,15 +90,11 @@ class WakeWordService : Service() {
     }
 
     private fun reloadDetector() {
-        reloading = true
         try {
-            detector?.close()
-            buildDetector()
-            Log.i(TAG, "detector reloaded from current WakeConfig")
+            replacement.getAndSet(buildDetector())?.close()
+            if (!running) replacement.getAndSet(null)?.close() // stopped while building
         } catch (t: Throwable) {
-            Log.e(TAG, "detector reload failed: ${t.message}", t)
-        } finally {
-            reloading = false
+            Log.e(TAG, "detector reload failed, keeping the current one: ${t.message}", t)
         }
     }
 
@@ -128,7 +127,11 @@ class WakeWordService : Service() {
                 Thread.sleep(50)
                 continue
             }
-            if (reloading) { Thread.sleep(20); continue } // detector swapping; don't feed it
+            replacement.getAndSet(null)?.let {
+                detector?.close()
+                detector = it
+                Log.i(TAG, "detector reloaded from current WakeConfig")
+            }
             if (record == null) {
                 record = AudioRecord(
                     MediaRecorder.AudioSource.VOICE_RECOGNITION, captureRate,
@@ -158,13 +161,14 @@ class WakeWordService : Service() {
             }
         }
         release()
+        detector?.close()
+        detector = null
+        replacement.getAndSet(null)?.close()
     }
 
     override fun onDestroy() {
         running = false
         thread?.join(300)
-        detector?.close()
-        detector = null
         Log.i(TAG, "wake word service stopped")
         super.onDestroy()
     }

@@ -72,6 +72,10 @@ never auto-dials or auto-texts the wrong person — fall back to `lookup_contact
 // response
 { "ok": true, "to": "+15551234567" }
 ```
+**The text must be the user's.** During a conversation, a `body` that shares no words with what the user
+said is refused (`ok: false`, "not sent: the user didn't say this…"). Ask them, then call again: once they
+have spoken, it is accepted.
+
 **Transport is classic SMS/MMS, never RCS.** Android exposes no third-party API to send RCS (it's
 internal to Google Messages / carrier clients), and on a Google-free GrapheneOS build RCS generally
 isn't provisioned at all. Sending into a thread that was previously RCS therefore appears as an

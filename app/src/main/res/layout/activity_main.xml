@@ -249,21 +249,61 @@
             android:layout_height="wrap_content" android:text="@string/tools_enabled"
             android:paddingTop="4dp" android:paddingBottom="8dp" />
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/tools_url_label" android:paddingTop="8dp" />
-        <TextView android:id="@+id/toolsUrl" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:textIsSelectable="true"
-            android:textSize="16sp" android:fontFamily="monospace" />
+        <RadioGroup android:id="@+id/toolsRoute" android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <RadioButton android:id="@+id/routeWebhook" android:layout_width="match_parent"
+                android:layout_height="48dp" android:text="@string/tools_route_webhook" />
+            <RadioButton android:id="@+id/routeServer" android:layout_width="match_parent"
+                android:layout_height="48dp" android:text="@string/tools_route_server" />
+        </RadioGroup>
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/tools_token_label" android:paddingTop="12dp" />
-        <TextView android:id="@+id/toolsToken" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:textSize="13sp"
-            android:fontFamily="monospace" />
+        <LinearLayout android:id="@+id/webhookPanel" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/tools_url_label" android:paddingTop="8dp" />
+            <TextView android:id="@+id/toolsUrl" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textIsSelectable="true"
+                android:textSize="16sp" android:fontFamily="monospace" />
 
-        <Button android:id="@+id/regenToken" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:text="@string/tools_regen" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/tools_token_label" android:paddingTop="12dp" />
+            <TextView android:id="@+id/toolsToken" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textSize="13sp"
+                android:fontFamily="monospace" />
+
+            <Button android:id="@+id/regenToken" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:text="@string/tools_regen" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/serverPanel" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:id="@+id/toolsLinkStatus" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textSize="16sp"
+                android:paddingTop="8dp" android:paddingBottom="8dp" />
+            <LinearLayout android:id="@+id/pairForm" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <Button android:id="@+id/scanPairing" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="@string/tools_scan" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:labelFor="@id/toolsServer" android:text="@string/tools_server_label"
+                    android:paddingTop="12dp" />
+                <EditText android:id="@+id/toolsServer" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:hint="@string/tools_server_hint"
+                    android:importantForAutofill="no" android:inputType="textUri" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:labelFor="@id/pairingCode" android:text="@string/tools_code_label"
+                    android:paddingTop="8dp" />
+                <EditText android:id="@+id/pairingCode" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:hint="@string/tools_code_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textCapCharacters|textNoSuggestions" />
+                <Button android:id="@+id/pair" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="@string/tools_pair" />
+            </LinearLayout>
+            <Button android:id="@+id/unpair" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/tools_unpair" />
+        </LinearLayout>
 
         <Button android:id="@+id/save" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="24dp"

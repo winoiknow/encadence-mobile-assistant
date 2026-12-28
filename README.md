@@ -52,11 +52,26 @@ is buffered while the server connection opens.
 
 - **Cancel window:** calls, texts, and opening an app show a 3-second countdown with a **Cancel** button
   first.
-- **How actions run:** the server's agent calls a token-protected webhook on the phone. Clear
+- **How actions run:** the server's agent reaches the phone either through a **tools server** that the
+  phone connects out to, which works anywhere without a VPN, or through a token-protected webhook on
+  the phone, which needs the same LAN or a VPN. You choose in Settings. Clear
   "call…" and "text… saying…" requests that match exactly one contact are also handled directly on
   the phone, with duplicates suppressed.
 
-The agent must be set up to call these webhooks. See [DEVICE_TOOLS.md](DEVICE_TOOLS.md).
+The agent must be set up for the one you choose. For webhooks, see [DEVICE_TOOLS.md](DEVICE_TOOLS.md).
+The tools server is a separate project.
+
+### See how you're protected
+
+A badge in the assistant view shows the weaker of the two connections, conversation and phone actions.
+Tap it to see both.
+
+| Badge | Meaning |
+|---|---|
+| Green, "Encrypted · Phone verified" | Encrypted, and the servers checked this phone's certificate (not available yet) |
+| Yellow, "Encrypted" | Encrypted; the phone signs in with a token |
+| Red, "Not encrypted" | At least one connection isn't encrypted by the app, such as the webhook |
+| Gray, "Tools offline" | The phone isn't connected to the tools server |
 
 ### Know your context
 
@@ -71,10 +86,11 @@ your server and its agent, not this app.
 
 ### Keep running
 
-- Wake-word listening and the webhook server restart after a reboot, once you unlock the phone.
+- Wake-word listening and device tools restart after a reboot, once you unlock the phone.
 - Dropped connections are retried automatically during a conversation.
-- The phone tells the server its current address each time, so actions work on home Wi-Fi or over
-  WireGuard. The app must be included in the tunnel's per-app list.
+- With a tools server, the phone keeps one connection open and reconnects when it changes networks.
+- With webhooks, the phone tells the server its current address each time, so actions work on home
+  Wi-Fi or over WireGuard. The app must be included in the tunnel's per-app list.
 
 ## How it works
 
@@ -83,13 +99,16 @@ your server and its agent, not this app.
  wake word / assist gesture
    -> mic -> echo cancel -> 24 kHz audio -- WSS -->  speech2speech -> agent
  speaker  <----------- 24 kHz audio ------- WSS ---       |
- webhook server :8767  <------------ HTTP + token --------+  calls, texts, music, ...
+ phone actions, one of:                                   |  calls, texts, music, ...
+   connection out ------------------ WSS -->  tools server <- MCP -+
+   webhook server :8767  <---------- HTTP + token --------+
 ```
 
 **What leaves the phone:** during a conversation, your server receives the audio, your standing
-instructions, the webhook address and token (if device tools are on), and your location (if sharing
-is on). Contact matches are returned when the agent looks someone up. Webhooks use plain HTTP, so
-keep them to a trusted LAN or the WireGuard tunnel.
+instructions, your location (if sharing is on), and what the agent needs to reach the phone: a code
+that is new for each conversation with a tools server, or the webhook address and token. Contact
+matches are returned when the agent looks someone up. Webhooks use plain HTTP, so keep them to a
+trusted LAN or the WireGuard tunnel. The camera is used only while you scan a pairing code.
 
 ## Get started
 
@@ -117,12 +136,12 @@ walks through each permission. Server details are entered on the phone, not buil
 ```
 app/src/main/java/com/homelab/voiceassistant/
   MainActivity.kt    Settings screen and setup checklist
-  BootReceiver.kt    Restarts the webhook server after a reboot
+  BootReceiver.kt    Restarts device tools after a reboot
   audio/             Capture, resampling, playback, chime, voice detection
   config/            On-device settings
   location/          Optional location sharing
   realtime/          Server connection, conversation control, on-device call/text commands
-  tools/             Webhook server and phone actions
+  tools/             Phone actions, tools server connection, pairing, webhook server
   ui/                Full view, floating orb, cancel window
   voice/             Digital assistant integration
   wake/              Wake-word detection and microphone hand-off
@@ -140,4 +159,4 @@ app/src/main/java/com/homelab/voiceassistant/
 | [DECISIONS.md](DECISIONS.md) | Key design decisions |
 | [TEST_MATRIX.md](TEST_MATRIX.md) | Acceptance tests |
 | [graphene-assistant-plan.md](graphene-assistant-plan.md) | Original technical reference |
-| [REVERSE_CHANNEL_SPEC.md](REVERSE_CHANNEL_SPEC.md) | Shelved design for a phone-initiated control channel |
+| [REVERSE_CHANNEL_SPEC.md](REVERSE_CHANNEL_SPEC.md) | Earlier design for a phone-initiated channel, replaced by the tools server |
