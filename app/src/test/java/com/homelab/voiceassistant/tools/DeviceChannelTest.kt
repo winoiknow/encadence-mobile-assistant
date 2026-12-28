@@ -33,7 +33,7 @@ class DeviceChannelTest {
     private var tool: (String, JsonObject) -> JsonObject = { _, _ -> buildJsonObject { put("ok", true) } }
     private val channel by lazy {
         DeviceChannel(
-            web.url("/").toString().trimEnd('/'), "secret", "test", listOf("show_map"),
+            web.url("/").toString().trimEnd('/'), "secret", "test", "Test Phone", listOf("show_map"),
             runTool = { t, a -> runs.incrementAndGet(); tool(t, a) },
             onState = { s, _ -> states.add(s) },
             log = {}, clock = clock::get, firstRetryMs = 20, replyTimeoutMs = 300,
@@ -83,7 +83,9 @@ class DeviceChannelTest {
         val peer = Peer()
         channel.start()
         assertEquals("Bearer secret", web.takeRequest(5, TimeUnit.SECONDS)!!.getHeader("Authorization"))
-        assertTrue("show_map" in peer.next("hello")["tools"].toString())
+        val hello = peer.next("hello")
+        assertTrue("show_map" in hello["tools"].toString())
+        assertEquals("Test Phone", hello.str("model"))
         awaitState(State.CONNECTED)
         tool = { t, a -> buildJsonObject { put("ok", true); put("saw", "$t ${a.str("query")}") } }
         peer.call("1")
@@ -164,6 +166,12 @@ class DeviceChannelTest {
         channel.networkChanged()
         second.next("hello")
         assertNull(second.messages.poll(300, TimeUnit.MILLISECONDS))
+    }
+
+    @Test fun `names the phone model once`() {
+        assertEquals("Google Pixel 8 Pro", phoneModel("Google", "Pixel 8 Pro"))
+        assertEquals("Samsung SM-S928U", phoneModel("samsung", "SM-S928U"))
+        assertEquals("motorola edge 50", phoneModel("motorola", "motorola edge 50"))
     }
 
     @Test fun `stops when the phone was removed`() {

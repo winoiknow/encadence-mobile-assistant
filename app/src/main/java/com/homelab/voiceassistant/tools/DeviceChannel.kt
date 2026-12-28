@@ -35,6 +35,8 @@ class DeviceChannel(
     private val serverUrl: String,
     private val token: String,
     private val appVersion: String,
+    /** For example "Google Pixel 8 Pro", so an admin can tell which phone this is. */
+    private val model: String,
     private val tools: List<String>,
     private val runTool: (String, JsonObject) -> JsonObject,
     private val onState: (State, clientVerified: Boolean) -> Unit,
@@ -173,7 +175,7 @@ class DeviceChannel(
 
         override fun onOpen(webSocket: WebSocket, response: Response) = ifCurrent(webSocket) {
             send {
-                put("type", "hello"); put("app_version", appVersion)
+                put("type", "hello"); put("app_version", appVersion); put("model", model)
                 putJsonArray("tools") { tools.forEach { add(it) } }
             }
         }
@@ -276,3 +278,7 @@ class DeviceChannel(
         }
     }
 }
+
+/** "Google Pixel 8 Pro"; some makers already start the model with their name. */
+fun phoneModel(maker: String, model: String): String =
+    if (model.startsWith(maker, ignoreCase = true)) model else "${maker.replaceFirstChar { it.uppercase() }} $model"

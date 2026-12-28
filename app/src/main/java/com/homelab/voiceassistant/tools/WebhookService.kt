@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
@@ -66,7 +67,7 @@ class WebhookService : Service() {
         }
         val router = ToolRouter(applicationContext)
         val c = DeviceChannel(
-            url, token, BuildConfig.VERSION_NAME, ToolRouter.TOOLS,
+            url, token, BuildConfig.VERSION_NAME, phoneModel(Build.MANUFACTURER, Build.MODEL), ToolRouter.TOOLS,
             runTool = router::handle,
             onState = ToolsLink::update,
             log = { Log.i(TAG, "tools server: $it") },

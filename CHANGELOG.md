@@ -6,6 +6,11 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The phone tells the tools server its model, such as "Google Pixel 8 Pro", so an admin can check that a
+  name belongs to the right phone.
+
 ---
 
 ## [0.10.0] — 2026-12-28
