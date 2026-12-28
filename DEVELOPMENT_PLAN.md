@@ -16,7 +16,7 @@ exit criterion you can demo before moving on.
 
 ## Status
 
-Phases 0–8 are delivered (v0.8.0), and v0.9.0 adds the features listed under
+Phases 0–8 are delivered (v0.8.0), and v0.9.0 and v0.10.0 add the features listed under
 [v0.9 additions](#v09-additions). Open items, all optional or verification-only: a clean-device
 walkthrough of onboarding and the test matrix, `ToolRouter` unit tests, "test connection" buttons,
 token-at-rest encryption, and Bluetooth car-mode verification.
@@ -646,13 +646,13 @@ Delivered after v0.8.0, outside the original phases:
   sent right after `response.cancel` completes empty. So the client cancels, waits for
   `response.done`, pauses 750 ms (500 ms was reliable), then sends.
 
-### Device tools server (in progress)
+### Device tools server (v0.10.0)
 
 `DeviceChannel` keeps a WebSocket open to the separate Device-Tools-Server project, whose
 `PROTOCOL.md` is the contract. `WebhookService` hosts either it or the webhook server. Pairing, the
-yellow badge and voice requests (map, text, call) work on a Pixel 8 Pro over 5G with the VPN on. Still
-to do: changing networks, long sleep, no VPN, then client certificates (mTLS), which turn the badge
-green.
+yellow badge and voice requests (map, directions, text, call, website) work on a Pixel 8 Pro over Wi-Fi
+and 5G without a VPN, across network changes and after a night asleep. Still to do: client certificates
+(mTLS), which turn the badge green.
 
 **Background launch refused:** on Android 17 one wake-word turn got `BAL_BLOCK` for `TurnActivity`
 although "Display over other apps" was granted and an earlier launch had been allowed for that reason.

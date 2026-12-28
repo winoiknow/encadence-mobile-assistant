@@ -6,6 +6,10 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+---
+
+## [0.10.0] — 2026-12-28
+
 ### Added
 
 - **Device tools through a tools server.** The phone connects out over an encrypted connection, so
