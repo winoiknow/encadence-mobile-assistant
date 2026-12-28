@@ -19,7 +19,7 @@ import com.homelab.voiceassistant.config.LocationConfig
  * [warm] fires a fresh fix asynchronously; [contextLine] returns the freshest available fix formatted
  * for session injection (coarse-rounded unless precise is on, flagged when it may be outdated), or
  * null when sharing is off, permission is missing, or there's no usable fix. A cold fix often lands
- * after the context went out, so [updateLine] supplies it later in the turn. Reverse-geocoding /
+ * after the context went out, so [hasUpdate] reports it later in the turn. Reverse-geocoding /
  * POI search is intentionally left to the agent (the on-device Geocoder is typically absent on a
  * Google-free build), so we only ever emit coordinates + accuracy + age.
  */
@@ -37,7 +37,7 @@ object DeviceLocation {
     }
 
     @Volatile private var cached: Fix? = null
-    /** The fix the current session was last given (null = none); baseline for [updateLine]. */
+    /** The fix the current session was last given (null = none); baseline for [hasUpdate]. */
     @Volatile private var lastInjected: Fix? = null
 
     /**
@@ -61,7 +61,7 @@ object DeviceLocation {
         }.onFailure { Log.w(TAG, "getCurrentLocation failed: ${it.message}") }
     }
 
-    /** A session-context line for the agent, or null if unavailable/disabled. Call once per connection. */
+    /** A session-context line for the agent, or null if unavailable/disabled. */
     fun contextLine(context: Context): String? {
         val app = context.applicationContext
         val fix = best(app)
@@ -73,14 +73,11 @@ object DeviceLocation {
         return format(app, fix)
     }
 
-    /** A replacement line when a meaningfully newer fix than the session has is available, else null. */
-    fun updateLine(context: Context): String? {
-        val app = context.applicationContext
-        val fix = best(app) ?: return null
-        val prev = lastInjected
-        if (prev != null && fix.atElapsedMs - prev.atElapsedMs < MIN_UPDATE_GAIN_MS) return null
-        lastInjected = fix
-        return "Location update (supersedes any earlier user location). " + format(app, fix)
+    /** Whether there is a meaningfully newer fix than the one the session has. */
+    fun hasUpdate(context: Context): Boolean {
+        val fix = best(context.applicationContext) ?: return false
+        val prev = lastInjected ?: return true
+        return fix.atElapsedMs - prev.atElapsedMs >= MIN_UPDATE_GAIN_MS
     }
 
     private fun format(context: Context, fix: Fix): String {

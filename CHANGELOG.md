@@ -26,6 +26,8 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 - After a wake word, Android sometimes refused to open the assistant view, leaving a conversation with
   nothing on screen. The app now notices, shows the orb and tries again.
 - Tapping Save in Settings could crash the app while the wake word was listening.
+- A location fix that arrived during a conversation made the agent forget how to reach the phone, and
+  your standing instructions, for the rest of it. The app now sends those again with the new location.
 
 ---
 

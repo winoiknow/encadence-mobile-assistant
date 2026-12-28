@@ -563,6 +563,8 @@ object ConversationController {
 
     /**
      * Give the live session a newer location than the one in its opening context, if there is one.
+     * The server keeps only the latest system message, so the whole context goes again: the location
+     * alone would wipe the session code and the user's instructions.
      * Held back while a response is streaming (retried from onResponseDone). Synchronized because
      * the location callback (main thread) and socket callbacks can both get here.
      */
@@ -570,7 +572,9 @@ object ConversationController {
     private fun sendLocationUpdate(context: Context, turn: Int) {
         if (!active || turnId != turn || !contextSent || responseInFlight) return
         val c = client ?: return
-        DeviceLocation.updateLine(context)?.let { c.sendUserContext(it) }
+        if (DeviceLocation.hasUpdate(context)) {
+            c.sendUserContext(buildTurnContext(context, ServerConfig(context).instructions))
+        }
     }
 
     /**
