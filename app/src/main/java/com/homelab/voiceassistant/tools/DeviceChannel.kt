@@ -10,11 +10,14 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -43,6 +46,8 @@ class DeviceChannel(
     private val log: (String) -> Unit,
     /** Milliseconds, still counting while the phone sleeps. */
     private val clock: () -> Long,
+    /** Null if this phone can't have a certificate. */
+    private val identity: PhoneIdentity? = null,
     private val firstRetryMs: Long = 1_000,
     private val replyTimeoutMs: Long = 5_000,
 ) {
@@ -52,6 +57,8 @@ class DeviceChannel(
         REMOVED,
         /** Another connection took over with this phone's credentials. */
         REPLACED,
+        /** This phone's certificate is missing, expired or not the right one. Keeps trying, as an admin can reset it. */
+        CERTIFICATE_REFUSED,
     }
 
     private class Done(val result: JsonObject, val at: Long)
@@ -67,6 +74,14 @@ class DeviceChannel(
     private var socket: WebSocket? = null
     private var retry: ScheduledFuture<*>? = null
     private var failures = 0
+    /** Getting a certificate; one at a time. */
+    private var requesting = false
+    /** The proxy refused the certificate outright, so find out what the server says without it. */
+    private var withoutCertificate = false
+    private var wantsCertificate = false
+    private var justInstalled = false
+    /** There's a new certificate, but a conversation was using the connection. */
+    private var reconnectAfterwards = false
     /** Server clock and our clock when "ready" arrived, to work out how old a call is. */
     private var serverClock = 0L
     private var ourClock = 0L
@@ -86,7 +101,7 @@ class DeviceChannel(
 
     /** The phone moved to another network, or came back online. */
     @Synchronized fun networkChanged() {
-        if (state == State.CONNECTING || state == State.CONNECTED) { failures = 0; open() }
+        if (state == State.CONNECTED || trying()) { failures = 0; open() }
     }
 
     /** Begin a conversation; returns the code Hermes needs to reach this phone. */
@@ -103,6 +118,7 @@ class DeviceChannel(
         val code = conversation ?: return
         conversation = null
         if (state == State.CONNECTED) send { put("type", "conversation.end"); put("code", code) }
+        if (reconnectAfterwards && state == State.CONNECTED) open()
     }
 
     private fun announceConversation() {
@@ -122,13 +138,18 @@ class DeviceChannel(
 
     // --- connection (all with the lock held) --------------------------------------------------------
 
+    private fun trying() = state == State.CONNECTING || state == State.CERTIFICATE_REFUSED
+
+    private fun request(path: String) = Request.Builder().url("$serverUrl$path").header("Authorization", "Bearer $token")
+
     private fun open() {
         drop(1001)
-        set(State.CONNECTING)
-        val request = Request.Builder().url("$serverUrl/device").header("Authorization", "Bearer $token").build()
-        val ws = http.newWebSocket(request, Listener())
+        reconnectAfterwards = false
+        if (state != State.CERTIFICATE_REFUSED) set(State.CONNECTING) // don't hide that until it's solved
+        val tls = if (withoutCertificate) null else certificate()
+        val ws = client(tls).newWebSocket(request("/device").build(), Listener(withCertificate = tls != null))
         socket = ws
-        later(CONNECT_LIMIT_MS) { if (socket === ws && state == State.CONNECTING) retryLater("no answer") }
+        later(CONNECT_LIMIT_MS) { if (socket === ws && trying()) retryLater("no answer") }
     }
 
     /** Let go of the current socket; its later callbacks are ignored. */
@@ -139,14 +160,19 @@ class DeviceChannel(
         if (state == State.CONNECTED) old.close(code, null) else old.cancel()
     }
 
-    private fun retryLater(why: String) {
+    private fun certificate(): ClientTls? = runCatching { identity?.tls() }
+        .onFailure { log("can't use the certificate: ${it.javaClass.simpleName}") }.getOrNull()
+
+    private fun client(tls: ClientTls?) = if (tls == null) http else http.newBuilder().sslSocketFactory(tls.sockets, tls.trust).build()
+
+    private fun retryLater(why: String, meanwhile: State = State.CONNECTING) {
         drop(1001)
-        set(State.CONNECTING)
+        set(meanwhile)
         val wait = (firstRetryMs shl failures.coerceAtMost(6)).coerceAtMost(MAX_RETRY_MS)
         failures++
         val jittered = wait / 2 + (Math.random() * wait / 2).toLong()
         log("disconnected ($why); retrying in $jittered ms")
-        retry = later(jittered) { retry = null; if (socket == null && state == State.CONNECTING) open() }
+        retry = later(jittered) { retry = null; if (socket == null && trying()) open() }
     }
 
     private fun giveUp(final: State) {
@@ -169,7 +195,7 @@ class DeviceChannel(
         socket?.send(buildJsonObject(build).toString())
     }
 
-    private inner class Listener : WebSocketListener() {
+    private inner class Listener(private val withCertificate: Boolean) : WebSocketListener() {
         private fun ifCurrent(ws: WebSocket, action: () -> Unit) =
             synchronized(this@DeviceChannel) { if (ws === socket) action() }
 
@@ -197,9 +223,68 @@ class DeviceChannel(
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = ifCurrent(webSocket) {
-            if (response?.code == 401) giveUp(State.REMOVED)
-            else retryLater(response?.let { "HTTP ${it.code}" } ?: t.javaClass.simpleName)
+            when {
+                response == null -> retryLater(t.javaClass.simpleName)
+                response.code == 401 -> giveUp(State.REMOVED)
+                response.code == 400 && withCertificate -> {
+                    withoutCertificate = true
+                    retryLater("certificate not accepted", State.CERTIFICATE_REFUSED)
+                }
+                response.code == 403 -> refused(runCatching { response.peekBody(MAX_ANSWER).string() }.getOrDefault(""))
+                else -> retryLater("HTTP ${response.code}")
+            }
         }
+    }
+
+    // --- the phone's certificate --------------------------------------------------------------------
+
+    private fun refused(answer: String) {
+        withoutCertificate = false
+        when {
+            "certificate_required" in answer && identity != null -> {
+                requestCertificate()
+                retryLater("a certificate is needed first")
+            }
+            "certificate_" in answer -> retryLater("the server expects another certificate", State.CERTIFICATE_REFUSED)
+            else -> retryLater("HTTP 403")
+        }
+    }
+
+    /** Get a first certificate, or the next one while the current one still works. */
+    private fun requestCertificate() {
+        val identity = identity ?: return
+        if (requesting) return
+        requesting = true
+        val client = client(if (withoutCertificate) null else certificate())
+        workers.execute {
+            val outcome = runCatching {
+                val body = buildJsonObject { put("csr", identity.newRequest()) }.toString().toRequestBody("application/json".toMediaType())
+                client.newBuilder().callTimeout(30, TimeUnit.SECONDS).followRedirects(false).build()
+                    .newCall(request("/certificate").post(body).build()).execute().use { r ->
+                        check(r.code == 200) { "HTTP ${r.code}" }
+                        Json.parseToJsonElement(r.body!!.string()).jsonObject.getValue("certificate").jsonPrimitive.content
+                    }
+            }
+            synchronized(this) {
+                requesting = false
+                if (state == State.STOPPED || state == State.REMOVED) return@execute // perhaps unpaired meanwhile
+                outcome.mapCatching(identity::install).onSuccess {
+                    log("got a certificate")
+                    withoutCertificate = false
+                    justInstalled = true
+                    failures = 0
+                    if (state == State.CONNECTED && conversation != null) reconnectAfterwards = true
+                    else if (state == State.CONNECTED || trying()) open()
+                }.onFailure {
+                    log("no certificate: ${it.message ?: it.javaClass.simpleName}")
+                    askLater()
+                }
+            }
+        }
+    }
+
+    private fun askLater() {
+        later(ASK_AGAIN_MS) { if (state == State.CONNECTED && wantsCertificate) requestCertificate() }
     }
 
     // --- messages (with the lock held) --------------------------------------------------------------
@@ -210,12 +295,19 @@ class DeviceChannel(
                 failures = 0
                 serverClock = m.long("clock_ms") ?: 0
                 ourClock = clock()
-                val verified = (m["security"] as? JsonObject)?.get("client_verified") as? JsonPrimitive
-                log("connected")
-                set(State.CONNECTED, verified?.booleanOrNull == true)
+                val security = m["security"] as? JsonObject
+                val verified = security.isTrue("client_verified")
+                log(if (verified) "connected, verified by certificate" else "connected")
+                set(State.CONNECTED, verified)
                 announceConversation()
                 // Any of these may have been lost with the old connection; the server ignores repeats.
                 calls.forEach { (id, done) -> if (done != null && clock() - done.at < RESEND_MS) sendResult(id, done.result) }
+                wantsCertificate = security.isTrue("request_certificate")
+                if (wantsCertificate) {
+                    // Still unverified with a brand-new one: the proxy isn't passing it on. Another won't help.
+                    if (justInstalled) askLater() else requestCertificate()
+                }
+                justInstalled = false
             }
             "conversation.ready" -> if (m.text("code") == conversation) conversationConfirmed = true
             "conversation.refused" -> { conversationConfirmed = true; log("session code refused: ${m.text("error")}") }
@@ -257,6 +349,7 @@ class DeviceChannel(
 
     private fun error(message: String) = buildJsonObject { put("ok", false); put("error", message) }
     private fun JsonObject.text(key: String): String? = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    private fun JsonObject?.isTrue(key: String) = (this?.get(key) as? JsonPrimitive)?.booleanOrNull == true
     private fun JsonObject.long(key: String): Long? = (get(key) as? JsonPrimitive)?.longOrNull
 
     companion object {
@@ -265,6 +358,8 @@ class DeviceChannel(
         private const val RESEND_MS = 45_000L
         private const val DEFAULT_START_WITHIN_MS = 10_000L
         private const val MAX_REMEMBERED = 100
+        private const val MAX_ANSWER = 4096L
+        private const val ASK_AGAIN_MS = 3_600_000L
 
         private val random = SecureRandom()
         private val WORDS = ("amber apple aspen basil birch bison brook cedar cherry cliff clover cobalt comet copper coral " +
