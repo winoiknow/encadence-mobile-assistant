@@ -30,6 +30,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.config.LocationConfig
 import com.homelab.voiceassistant.config.ServerConfig
+import com.homelab.voiceassistant.config.PhoneCertificate
 import com.homelab.voiceassistant.config.ToolsServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
@@ -344,6 +345,14 @@ class MainActivity : AppCompatActivity() {
             DeviceChannel.State.REMOVED -> getString(R.string.tools_link_removed, host)
             DeviceChannel.State.REPLACED -> getString(R.string.tools_link_replaced)
             DeviceChannel.State.STOPPED -> getString(R.string.tools_link_off, host)
+        }
+        // Also when it was refused: that's when an admin needs it most.
+        val certificate = if (paired) runCatching { PhoneCertificate(this).details() }.getOrNull() else null
+        findViewById<TextView>(R.id.phoneCertificate).apply {
+            visibility = if (certificate == null) View.GONE else View.VISIBLE
+            text = certificate?.run {
+                getString(R.string.tools_certificate, name, serial, issuer, java.text.DateFormat.getDateInstance().format(expires))
+            }
         }
     }
 

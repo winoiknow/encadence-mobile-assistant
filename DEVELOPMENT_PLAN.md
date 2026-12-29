@@ -658,7 +658,7 @@ the realtime connection, without which the badge can't turn green.
 it. The P-256 key is in StrongBox if there is one, and needs `DIGEST_NONE` as well as SHA-256 because TLS hashes first and
 signs after. It isn't tied to unlocking, since the connection must come back while locked. A new certificate waits for the
 conversation to end before the channel reconnects. Checked on a Pixel 8 Pro against step-ca and nginx over TLS 1.2 and
-1.3: about 0.2 s to make a key and 0.12 s more per connection.
+1.3: about 0.2 s to make a key and 0.12 s more per connection. Settings shows its CN, serial number, issuer and expiry.
 
 **Background launch refused:** on Android 17 one wake-word turn got `BAL_BLOCK` for `TurnActivity`
 although "Display over other apps" was granted and an earlier launch had been allowed for that reason.
