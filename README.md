@@ -68,10 +68,13 @@ Tap it to see both.
 
 | Badge | Meaning |
 |---|---|
-| Green, "Encrypted · Phone verified" | Encrypted, and the servers checked this phone's certificate (not available yet) |
+| Green, "Encrypted · Phone verified" | Encrypted, and both servers checked this phone's certificate. The conversation server can't do that yet. |
 | Yellow, "Encrypted" | Encrypted; the phone signs in with a token |
 | Red, "Not encrypted" | At least one connection isn't encrypted by the app, such as the webhook |
 | Gray, "Tools offline" | The phone isn't connected to the tools server |
+
+If the tools server uses phone certificates, the app gets and renews one by itself. The key is made in the
+phone's secure hardware and can't be copied off it, so a stolen token is useless without the phone.
 
 ### Know your context
 

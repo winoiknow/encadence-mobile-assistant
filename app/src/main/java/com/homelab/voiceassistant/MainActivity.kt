@@ -333,11 +333,13 @@ class MainActivity : AppCompatActivity() {
         if (!useServer) return
         val paired = toolsServer.token != null
         val host = toolsServer.server?.removePrefix("https://")
-        val lost = ToolsLink.state == DeviceChannel.State.REMOVED || ToolsLink.state == DeviceChannel.State.REPLACED
+        val lost = ToolsLink.state in listOf(DeviceChannel.State.REMOVED, DeviceChannel.State.REPLACED, DeviceChannel.State.CERTIFICATE_REFUSED)
         findViewById<View>(R.id.pairForm).visibility = if (!paired || lost) View.VISIBLE else View.GONE
         findViewById<View>(R.id.unpair).visibility = if (paired) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.toolsLinkStatus).text = if (!paired) getString(R.string.tools_not_paired) else when (ToolsLink.state) {
-            DeviceChannel.State.CONNECTED -> getString(R.string.tools_link_connected, host, toolsServer.name)
+            DeviceChannel.State.CONNECTED -> getString(
+                if (ToolsLink.clientVerified) R.string.tools_link_verified else R.string.tools_link_connected, host, toolsServer.name)
+            DeviceChannel.State.CERTIFICATE_REFUSED -> getString(R.string.tools_link_certificate, host)
             DeviceChannel.State.CONNECTING -> getString(R.string.tools_link_connecting, host)
             DeviceChannel.State.REMOVED -> getString(R.string.tools_link_removed, host)
             DeviceChannel.State.REPLACED -> getString(R.string.tools_link_replaced)

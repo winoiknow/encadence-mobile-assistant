@@ -45,6 +45,8 @@
     <string name="tools_bad_code">Enter the pairing code</string>
     <string name="tools_pairing">Pairing…</string>
     <string name="tools_link_connected">Connected to %1$s as “%2$s”</string>
+    <string name="tools_link_verified">Connected to %1$s as “%2$s”, verified by this phone\'s certificate</string>
+    <string name="tools_link_certificate">%1$s didn\'t accept this phone\'s certificate. Ask an admin to reset it, or pair again.</string>
     <string name="tools_link_connecting">Connecting to %1$s…</string>
     <string name="tools_link_removed">%1$s removed this phone. Pair it again to use tools.</string>
     <string name="tools_link_replaced">Another device is using this phone\'s pairing. Pair it again.</string>

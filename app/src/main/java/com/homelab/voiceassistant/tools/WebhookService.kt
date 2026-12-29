@@ -17,6 +17,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.homelab.voiceassistant.BuildConfig
 import com.homelab.voiceassistant.R
+import com.homelab.voiceassistant.config.PhoneCertificate
 import com.homelab.voiceassistant.config.ToolsServerConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 
@@ -72,6 +73,7 @@ class WebhookService : Service() {
             onState = ToolsLink::update,
             log = { Log.i(TAG, "tools server: $it") },
             clock = SystemClock::elapsedRealtime,
+            identity = PhoneCertificate(this),
         )
         channel = c
         ToolsLink.channel = c
