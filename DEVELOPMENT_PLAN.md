@@ -16,7 +16,7 @@ exit criterion you can demo before moving on.
 
 ## Status
 
-Phases 0–8 are delivered (v0.8.0), and v0.9.0 and v0.10.0 add the features listed under
+Phases 0–8 are delivered (v0.8.0), and v0.9.0 to v0.11.0 add the features listed under
 [v0.9 additions](#v09-additions). Open items, all optional or verification-only: a clean-device
 walkthrough of onboarding and the test matrix, `ToolRouter` unit tests, "test connection" buttons,
 token-at-rest encryption, and Bluetooth car-mode verification.
@@ -654,7 +654,7 @@ yellow badge and voice requests (map, directions, text, call, website) work on a
 and 5G without a VPN, across network changes and after a night asleep. Still to do: a certificate check on
 the realtime connection, without which the badge can't turn green.
 
-**Phone certificates (mTLS):** `DeviceChannel` asks for one when the server says so, and `PhoneCertificate` holds
+**Phone certificates (mTLS, v0.11.0):** `DeviceChannel` asks for one when the server says so, and `PhoneCertificate` holds
 it. The P-256 key is in StrongBox if there is one, and needs `DIGEST_NONE` as well as SHA-256 because TLS hashes first and
 signs after. It isn't tied to unlocking, since the connection must come back while locked. A new certificate waits for the
 conversation to end before the channel reconnects. Checked on a Pixel 8 Pro against step-ca and nginx over TLS 1.2 and

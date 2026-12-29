@@ -6,8 +6,19 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+---
+
+## [0.11.0] — 2026-12-29
+
 ### Added
 
+- **Phone certificates (mTLS).** If the tools server uses them, the app gets its own certificate and renews it
+  by itself. The key is made in the phone's secure hardware and can't be copied off, so a stolen token is
+  useless without the phone. Nothing to install or set up on the phone.
+- **Certificate details** in Settings, under Device tools: CN, serial number, issuer and expiry, so an admin
+  can find it at the CA.
+- If the server refuses the certificate, Settings says so. The phone keeps trying, and comes back by itself once an
+  admin has reset it.
 - The phone tells the tools server its model, such as "Google Pixel 8 Pro", so an admin can check that a
   name belongs to the right phone.
 
