@@ -1,6 +1,7 @@
 package com.homelab.voiceassistant.config
 
 import android.content.Context
+import android.net.http.SslCertificate
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
@@ -31,6 +32,14 @@ class PhoneCertificate(context: Context) : PhoneIdentity {
     private val next: String get() = ALIASES.first { it != current }
 
     private fun leaf(): X509Certificate? = current?.let { store.getCertificate(it) as? X509Certificate }
+
+    /** What an admin needs to find this certificate at the CA. */
+    class Details(val name: String, val serial: String, val issuer: String, val expires: Date)
+
+    @Synchronized fun details(): Details? = leaf()?.let {
+        val names = SslCertificate(it)
+        Details(names.issuedTo.cName, it.serialNumber.toString(16), names.issuedBy.cName, it.notAfter)
+    }
 
     @Synchronized override fun tls(): ClientTls? {
         val now = Date()

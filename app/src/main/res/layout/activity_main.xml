@@ -281,6 +281,9 @@
             <TextView android:id="@+id/toolsLinkStatus" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:textSize="16sp"
                 android:paddingTop="8dp" android:paddingBottom="8dp" />
+            <TextView android:id="@+id/phoneCertificate" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textSize="14sp"
+                android:paddingBottom="8dp" android:textIsSelectable="true" android:visibility="gone" />
             <LinearLayout android:id="@+id/pairForm" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:orientation="vertical">
                 <Button android:id="@+id/scanPairing" android:layout_width="match_parent"

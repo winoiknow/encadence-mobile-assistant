@@ -75,6 +75,7 @@ Tap it to see both.
 
 If the tools server uses phone certificates, the app gets and renews one by itself. The key is made in the
 phone's secure hardware and can't be copied off it, so a stolen token is useless without the phone.
+Under **Device tools**, the app shows the certificate's CN and serial number, so an admin can find it at the CA.
 
 ### Know your context
 
