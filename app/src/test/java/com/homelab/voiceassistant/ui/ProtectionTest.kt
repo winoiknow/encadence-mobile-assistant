@@ -17,8 +17,9 @@ class ProtectionTest {
     }
 
     @Test fun `each connection is judged on what is known`() {
-        assertEquals(Protection.ENCRYPTED, Protection.voice("wss://host/v1"))
-        assertEquals(Protection.NONE, Protection.voice("ws://host/v1"))
+        assertEquals(Protection.ENCRYPTED, Protection.voice("wss://host/v1", false))
+        assertEquals(Protection.VERIFIED, Protection.voice("wss://host/v1", true))
+        assertEquals(Protection.NONE, Protection.voice("ws://host/v1", true))
         assertEquals(Protection.OFFLINE, Protection.tools(State.CONNECTING, true))
         assertEquals(Protection.ENCRYPTED, Protection.tools(State.CONNECTED, false))
         assertEquals(Protection.VERIFIED, Protection.tools(State.CONNECTED, true))

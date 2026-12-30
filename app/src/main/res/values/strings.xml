@@ -47,6 +47,9 @@
     <string name="tools_link_connected">Connected to %1$s as “%2$s”</string>
     <string name="tools_link_verified">Connected to %1$s as “%2$s”, verified by this phone\'s certificate</string>
     <string name="tools_link_certificate">%1$s didn\'t accept this phone\'s certificate. Ask an admin to reset it, or pair again.</string>
+    <string name="voice_refused_key">The server didn\'t accept the token. Check it in the app\'s settings.</string>
+    <string name="voice_refused_model">This token can\'t use that model. Check the model name in the app\'s settings.</string>
+    <string name="voice_refused_certificate">The server didn\'t accept this phone\'s certificate. Ask an admin to reset it.</string>
     <string name="tools_certificate">This phone\'s certificate\nCN: %1$s\nSerial: %2$s\nIssued by: %3$s\nValid until: %4$s</string>
     <string name="tools_link_connecting">Connecting to %1$s…</string>
     <string name="tools_link_removed">%1$s removed this phone. Pair it again to use tools.</string>
