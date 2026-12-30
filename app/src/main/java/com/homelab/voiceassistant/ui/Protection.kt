@@ -19,8 +19,12 @@ enum class Protection(val color: Int, val label: String) {
     class Summary(val overall: Protection, val detail: String)
 
     companion object {
+        /** The server confirmed this phone's certificate on the current conversation's connection. */
+        @Volatile var voiceVerified = false
+            set(value) { field = value; TurnUi.linkChanged() }
+
         fun summary(context: Context): Summary {
-            val voice = voice(ServerConfig(context).host)
+            val voice = voice(ServerConfig(context).host, voiceVerified)
             val tools = when {
                 !WebhookConfig(context).enabled -> null
                 !ToolsServerConfig(context).useServer -> NONE
@@ -29,8 +33,11 @@ enum class Protection(val color: Int, val label: String) {
             return Summary(weakest(voice, tools), "Conversation: ${describe(voice)}\n\nPhone actions: ${describeTools(tools)}")
         }
 
-        /** The speech server doesn't check phone certificates yet, so this can't be [VERIFIED]. */
-        internal fun voice(host: String) = if (host.trim().startsWith("wss://", ignoreCase = true)) ENCRYPTED else NONE
+        internal fun voice(host: String, verified: Boolean) = when {
+            !host.trim().startsWith("wss://", ignoreCase = true) -> NONE
+            verified -> VERIFIED
+            else -> ENCRYPTED
+        }
 
         internal fun tools(state: DeviceChannel.State, verified: Boolean) = when {
             state != DeviceChannel.State.CONNECTED -> OFFLINE

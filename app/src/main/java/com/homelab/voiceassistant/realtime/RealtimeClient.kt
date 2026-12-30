@@ -2,6 +2,8 @@ package com.homelab.voiceassistant.realtime
 
 import android.util.Base64
 import android.util.Log
+import com.homelab.voiceassistant.tools.ClientTls
+import com.homelab.voiceassistant.tools.PhoneIdentity
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -32,9 +34,15 @@ class RealtimeClient(
     private val model: String,
     private val token: String,
     private val callbacks: Callbacks,
+    /** This phone's certificate, for servers that ask for one. */
+    private val identity: PhoneIdentity? = null,
 ) {
     interface Callbacks {
         fun onConnected()
+        /** The server confirmed it checked this phone's certificate. Comes before [onSessionReady]. */
+        fun onVerified()
+        /** The server won't have this phone, and trying again won't help. [onClosed] follows. */
+        fun onRefused(reason: Refusal)
         /** Server accepted and configured the session (session.created/updated) — safe to capture. */
         fun onSessionReady()
         fun onAudioDelta(pcm24: ByteArray)
@@ -53,6 +61,8 @@ class RealtimeClient(
         fun onClosed()
     }
 
+    enum class Refusal { KEY, MODEL, CERTIFICATE }
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val client = OkHttpClient.Builder()
         .pingInterval(20, TimeUnit.SECONDS) // keep the socket warm
@@ -69,11 +79,19 @@ class RealtimeClient(
     }
     @Volatile private var closedByClient = false
     @Volatile private var attempts = 0
+    /** The server's proxy refused the certificate outright, so go on without it. */
+    @Volatile private var withoutCertificate = false
 
     fun connect() {
         closedByClient = false
-        open()
+        // Not on the caller's thread: reading the certificate's key takes a moment.
+        reconnect.execute(::open)
     }
+
+    private fun certificate(): ClientTls? =
+        if (withoutCertificate || !host.trim().startsWith("wss://", ignoreCase = true)) null
+        else runCatching { identity?.tls() }
+            .onFailure { Log.w(TAG, "can't use the certificate: ${it.javaClass.simpleName}") }.getOrNull()
 
     private fun open() {
         val url = if (model.isBlank()) host else "$host?model=$model"
@@ -82,7 +100,12 @@ class RealtimeClient(
             .apply { if (token.isNotBlank()) addHeader("Authorization", "Bearer $token") }
             .build()
         Log.i(TAG, "connecting to $url" + if (attempts > 0) " (retry $attempts/$MAX_RECONNECTS)" else "")
-        ws = client.newWebSocket(req, listener)
+        val tls = certificate()
+        val http = if (tls == null) client else client.newBuilder().sslSocketFactory(tls.sockets, tls.trust).build()
+        synchronized(this) {
+            if (closedByClient) return
+            ws = http.newWebSocket(req, Listener(withCertificate = tls != null))
+        }
     }
 
     /** Schedule a backoff reconnect, or give up (terminal onError) past the cap. */
@@ -172,14 +195,14 @@ class RealtimeClient(
         Log.i(TAG, "sent conversation.item.create ($role, ${text.length} chars)")
     }
 
-    fun close() {
+    fun close() = synchronized(this) {
         closedByClient = true
         runCatching { reconnect.shutdownNow() }
         ws?.close(1000, "client closing")
         ws = null
     }
 
-    private val listener = object : WebSocketListener() {
+    private inner class Listener(private val withCertificate: Boolean) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             Log.i(TAG, "socket open")
             callbacks.onConnected()
@@ -191,13 +214,23 @@ class RealtimeClient(
             // Transient drop (network blip, server restart): retry with backoff rather than
             // ending the turn. scheduleReconnect surfaces onError only once retries are exhausted.
             Log.e(TAG, "socket failure: ${t.message}")
+            // nginx answers 400 when it doesn't accept a certificate, for example an expired one.
+            if (withCertificate && response?.code == 400) withoutCertificate = true
             scheduleReconnect(t.message ?: "socket failure")
         }
+
+        /** The server hangs up. Without an answer OkHttp never calls [onClosed]. */
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             // A clean close (server ended the session, or our own close()) is terminal — only
             // failures reconnect.
             Log.i(TAG, "socket closed: $code $reason")
+            when (code) {
+                4001 -> callbacks.onRefused(Refusal.KEY)
+                4003 -> callbacks.onRefused(Refusal.CERTIFICATE)
+                4004 -> callbacks.onRefused(Refusal.MODEL)
+            }
             callbacks.onClosed()
         }
     }
@@ -216,6 +249,13 @@ class RealtimeClient(
                 loggedFirstSession = true // dialect pinned; stop per-event INFO logging
                 attempts = 0              // healthy session — reset the backoff ladder
                 callbacks.onSessionReady()
+            }
+            type == "s2s.security" -> {
+                val verified = runCatching {
+                    json.parseToJsonElement(text).jsonObject["client_certificate"]?.jsonPrimitive?.content == "true"
+                }.getOrDefault(false)
+                Log.i(TAG, "<= $type, certificate checked: $verified")
+                if (verified) callbacks.onVerified()
             }
             type.endsWith("audio.delta") -> {
                 val b64 = runCatching {

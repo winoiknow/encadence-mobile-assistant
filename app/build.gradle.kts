@@ -82,6 +82,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true // android.util.Log does nothing in unit tests
+    }
     buildFeatures {
         buildConfig = true
     }

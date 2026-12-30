@@ -16,12 +16,15 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
+import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.homelab.voiceassistant.R
 import com.homelab.voiceassistant.audio.AudioCapture
 import com.homelab.voiceassistant.audio.AudioPlayer
 import com.homelab.voiceassistant.audio.Earcon
 import com.homelab.voiceassistant.audio.PcmUtil
 import com.homelab.voiceassistant.audio.SileroVad
+import com.homelab.voiceassistant.config.PhoneCertificate
 import com.homelab.voiceassistant.config.ServerConfig
 import com.homelab.voiceassistant.config.ToolsServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
@@ -31,6 +34,7 @@ import com.homelab.voiceassistant.tools.MessageGuard
 import com.homelab.voiceassistant.tools.ToolRouter
 import com.homelab.voiceassistant.tools.ToolsLink
 import com.homelab.voiceassistant.tools.WebhookEndpoint
+import com.homelab.voiceassistant.ui.Protection
 import com.homelab.voiceassistant.ui.TurnUi
 import com.homelab.voiceassistant.wake.MicArbiter
 import kotlinx.coroutines.CoroutineScope
@@ -355,7 +359,19 @@ object ConversationController {
                 // 16 kHz pipeline rate and misreads our 24 kHz audio (~1.5x pitch shift, which
                 // tanks STT/VAD and speaker-ID). The server deep-merges this and ACKs session.updated.
                 contextSent = false // new connection: re-inject context once on the next ready
+                Protection.voiceVerified = false
                 client?.sendSessionUpdate(SEND_SAMPLE_RATE)
+            }
+
+            override fun onVerified() { Protection.voiceVerified = true }
+
+            override fun onRefused(reason: RealtimeClient.Refusal) {
+                val text = when (reason) {
+                    RealtimeClient.Refusal.KEY -> R.string.voice_refused_key
+                    RealtimeClient.Refusal.MODEL -> R.string.voice_refused_model
+                    RealtimeClient.Refusal.CERTIFICATE -> R.string.voice_refused_certificate
+                }
+                Handler(Looper.getMainLooper()).post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
             }
 
             override fun onSessionReady() {
@@ -496,11 +512,13 @@ object ConversationController {
             }
         }
 
+        Protection.voiceVerified = false
         client = RealtimeClient(
             host = serverConfig.host,
             model = serverConfig.model,
             token = serverConfig.token,
             callbacks = callbacks,
+            identity = runCatching { PhoneCertificate(context) }.getOrNull(),
         ).also { it.connect() }
         } catch (t: Throwable) {
             Log.e(TAG, "startTurn setup failed — releasing mic and resources: ${t.message}", t)
