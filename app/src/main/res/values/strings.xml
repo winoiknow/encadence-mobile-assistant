@@ -1,8 +1,29 @@
 <resources>
     <string name="app_name">Voice Assistant</string>
 
+    <string name="connect_section">Connect</string>
+    <string name="connect_subtitle">One code sets up conversations and phone actions. Make it in enCadence, under Devices.</string>
+    <string name="connect_scan">Scan setup code</string>
+    <string name="connect_scan_prompt">Scan the setup code from enCadence</string>
+    <string name="connect_type">Type setup code</string>
+    <string name="connect_server_hint">encadence.example.com</string>
+    <string name="connect_code_label">Setup code</string>
+    <string name="connect_continue">Continue</string>
+    <string name="connect_bad_code">Enter the setup code</string>
+    <string name="connect_title">Connect this phone?</string>
+    <string name="connect_message">%1$s decides which server hears what you say to the assistant, and which one can call, text, look up contacts and open apps on this phone. Only continue if you know it.</string>
+    <string name="connect_replaces">This replaces the servers this phone uses now.</string>
+    <string name="connect_do">Connect</string>
+    <string name="connect_busy">Connecting…</string>
+    <string name="connect_model">Which assistant?</string>
+    <string name="connect_done">This phone is connected, for conversations and phone actions. Next, check the permissions below.</string>
+    <string name="connect_done_talk">This phone is connected for conversations. Next, check the permissions below.</string>
+    <string name="connect_half">Conversations are set up, but phone actions aren\'t yet.\n\n%1$s</string>
+    <string name="connect_again">Try again</string>
+    <string name="connect_later">Not now</string>
+    <string name="connect_not_stored">Couldn\'t store the settings securely: %1$s</string>
     <string name="setup_section">Setup &amp; permissions</string>
-    <string name="setup_subtitle">Grant these once so the assistant works hands-free. Each turns green when done.</string>
+    <string name="setup_subtitle">Grant these once so the assistant works hands-free. Each shows when it\'s done.</string>
     <string name="setup_assistant_title">Digital assistant app</string>
     <string name="setup_mic_title">Microphone</string>
     <string name="setup_notif_title">Notifications</string>
@@ -40,7 +61,7 @@
     <string name="tools_pair_title">Pair this phone?</string>
     <string name="tools_pair_message">%1$s will be able to call, text, look up contacts and open apps on this phone when you talk to the assistant. Only continue if you know this server.</string>
     <string name="tools_unpair_message">Hermes won\'t be able to use this phone through the tools server until you pair again.</string>
-    <string name="tools_bad_qr">That isn\'t a pairing code</string>
+    <string name="tools_bad_qr">That isn\'t a setup or pairing code</string>
     <string name="tools_bad_server">Enter the server\'s https address</string>
     <string name="tools_bad_code">Enter the pairing code</string>
     <string name="tools_pairing">Pairing…</string>

@@ -24,9 +24,14 @@ object Pairing {
     class PairingException(message: String) : Exception(message)
 
     /** Read the QR code's text: voiceassistant://pair?server=…&code=… Null if it isn't one. */
-    fun parseInvite(text: String): Invite? {
+    fun parseInvite(text: String): Invite? = parse(text, "pair")
+
+    /** The same for a setup code from the enCadence console: voiceassistant://setup?server=…&code=… */
+    fun parseSetup(text: String): Invite? = parse(text, "setup")
+
+    private fun parse(text: String, kind: String): Invite? {
         val uri = runCatching { URI(text.trim()) }.getOrNull() ?: return null
-        if (uri.scheme != "voiceassistant" || uri.host != "pair") return null
+        if (uri.scheme != "voiceassistant" || uri.host != kind) return null
         val query = uri.rawQuery.orEmpty().split("&").mapNotNull {
             val (k, v) = it.split("=", limit = 2).takeIf { p -> p.size == 2 } ?: return@mapNotNull null
             k to (runCatching { URLDecoder.decode(v, "UTF-8") }.getOrNull() ?: return null)

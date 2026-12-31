@@ -48,7 +48,10 @@ checklist.
 
 ## 3. First-run setup (in-app)
 
-Work top to bottom. The **Setup** checklist rows turn green as each item is satisfied.
+Work top to bottom. Each row of the **Setup** checklist shows when it's done.
+
+**With an enCadence console:** tap **Scan setup code** at the top and scan the code from the console's **Devices** page. That fills in
+the server connection (3a) and pairs the phone for phone actions, so continue at 3b.
 
 ### 3a. Server connection
 - **Host / Model / Token** — enter your s2s values. (These live only on the device; nothing is
@@ -62,7 +65,7 @@ Work top to bottom. The **Setup** checklist rows turn green as each item is sati
 - This sets both the assistant **role** *and* `voice_interaction_service`. The latter is what makes
   the always-listening wake service **auto-restart after a reboot** (after first unlock). Granting
   only the role (e.g. via `cmd role`) is **not enough** — the listener won't come back at boot.
-- The checklist shows **bound** (green) only when `voice_interaction_service` is actually set.
+- The checklist shows it as set only when `voice_interaction_service` is actually set.
 
 ### 3c. Permissions
 - **Microphone** — required for wake + capture.
