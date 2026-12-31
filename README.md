@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.png" alt="enCadence Voice assistant for Android" width="100%"></p>
+
 # GrapheneOS Voice Assistant
 
 A Google-free voice assistant for GrapheneOS. Say the wake word and talk: the phone streams your
