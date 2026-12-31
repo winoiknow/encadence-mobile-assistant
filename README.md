@@ -120,7 +120,7 @@ trusted LAN or the WireGuard tunnel. The camera is used only while you scan a pa
 
 ## Get started
 
-You need a Pixel running GrapheneOS (Android 13 / API 33 or later), a reachable speech2speech server,
+You need a Pixel running GrapheneOS (Android 13 / API 33 or later; also tested on a Samsung with Android 14), a reachable speech2speech server,
 and, for navigation, a maps app such as Organic Maps or OsmAnd.
 
 Follow [INSTALL.md](INSTALL.md) to install the APK and set it up. A checklist in the app's settings

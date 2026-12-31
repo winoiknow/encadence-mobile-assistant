@@ -6,6 +6,10 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+---
+
+## [0.12.1] — 2026-12-31
+
 ### Added
 
 - A banner at the top of the app's settings.
@@ -18,8 +22,8 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 ### Fixed
 
 - The top of the settings is no longer hidden under the status bar.
-- Some phones, such as Samsung's, don't let an app ask to become the assistant. "Set" now opens Android's
-  settings page for it there.
+- "Set" now opens Android's settings page for the digital assistant. Android doesn't let an app ask to become
+  the assistant, so the button did nothing before.
 - "Set" is off when the assistant is chosen but Android hasn't started it. It did nothing there; a restart of the
   phone helps.
 
