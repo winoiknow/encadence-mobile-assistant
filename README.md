@@ -168,3 +168,8 @@ app/src/main/java/com/homelab/voiceassistant/
 | [TEST_MATRIX.md](TEST_MATRIX.md) | Acceptance tests |
 | [graphene-assistant-plan.md](graphene-assistant-plan.md) | Original technical reference |
 | [REVERSE_CHANNEL_SPEC.md](REVERSE_CHANNEL_SPEC.md) | Earlier design for a phone-initiated channel, replaced by the tools server |
+
+## License
+
+Apache 2.0, see [LICENSE](LICENSE). © 2026 winoiknow (Eric Alborn, Anteon Group). The included wake word models are for
+non-commercial use only, see [THIRD_PARTY.md](THIRD_PARTY.md).
