@@ -27,8 +27,8 @@ android {
         applicationId = "com.homelab.voiceassistant"
         minSdk = 33          // Pixels on current GrapheneOS are 33+; 34/35 fine
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.12.1"
+        versionCode = 15
+        versionName = "0.12.2"
 
         // Target is exclusively arm64 Pixels on GrapheneOS, so ship only that ABI.
         // onnxruntime-android otherwise bundles 4 ABIs; this roughly halves the APK.

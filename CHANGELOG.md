@@ -6,6 +6,10 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+---
+
+## [0.12.2] — 2026-12-31
+
 ### Fixed
 
 - On Android 13 and 14, the assistant view had no margins, and the bar at the bottom of the screen was white.
