@@ -66,6 +66,8 @@ class TurnActivity : Activity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Android 15 and later always do this. Without it, build() never gets the insets it makes its margins from.
+        window.setDecorFitsSystemWindows(false)
         setContentView(build())
         instance = this
         if (!TurnUi.active) finish() // turn ended before we appeared, or the process was recreated

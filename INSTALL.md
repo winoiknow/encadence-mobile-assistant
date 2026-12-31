@@ -3,6 +3,10 @@
 A from-scratch guide to install and configure the assistant on a **GrapheneOS Pixel**. No Google
 services are used or required. Plan ~15 minutes for a first device.
 
+> **Using enCadence?** The [README](README.md#get-started) and the
+> [Family guide](https://github.com/winoiknow/enCadence-voice/wiki/Family-guide) are shorter. This guide is for setting up a phone by
+> hand, without a console, and for tuning.
+
 > The app is a thin on-device front end: wake word, mic capture, the realtime audio socket to your
 > **speech2speech (s2s) server**, and device-action webhooks. The server (and any agent/skills) is
 > separate — see your s2s deployment. Nothing here talks to Google.

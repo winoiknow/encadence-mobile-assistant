@@ -1,173 +1,141 @@
 <p align="center"><img src="docs/banner.png" alt="enCadence Voice assistant for Android" width="100%"></p>
 
-# GrapheneOS Voice Assistant
+<h3 align="center">Say "Hey Jarvis" to an assistant that belongs to you.</h3>
 
-A Google-free voice assistant for GrapheneOS. Say the wake word and talk: the phone streams your
-speech to a self-hosted, OpenAI-Realtime-compatible speech-to-speech server
-(`winoiknow/encadence-speech2speech`), plays back the spoken reply, and carries out phone actions such as
-calls, texts, music, and navigation.
+<p align="center">
+It listens for its wake word on your phone, talks with the AI on your own server,<br>and calls, texts, plays music and finds the way for you. It needs no Google services.
+</p>
 
-There are no Play Services, FCM, Google `SpeechRecognizer`, or SafetyNet/Play Integrity anywhere in
-the path.
+<p align="center">
+<a href="https://github.com/winoiknow/encadence-mobile-assistant/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+<a href="#get-started"><b>Get started</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/winoiknow/enCadence-voice/wiki/Family-guide"><b>Family guide</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/winoiknow/enCadence-voice/wiki"><b>Wiki</b></a>
+</p>
 
-## What it does
+<table align="center">
+<tr>
+<td align="center" width="50%"><img src="docs/images/ask.webp" alt="Someone asks for coffee shops nearby. The assistant answers, counts down and opens a map, and keeps talking from a floating circle." width="280"></td>
+<td align="center" width="50%"><img src="docs/images/text.webp" alt="Someone asks to text Alex. The assistant counts down with a Cancel button, sends the text and confirms it." width="280"></td>
+</tr>
+<tr>
+<td align="center"><b>Ask, and keep talking over other apps</b></td>
+<td align="center"><b>Texts and calls wait 3 seconds, so you can cancel</b></td>
+</tr>
+</table>
 
-### Start a conversation
+<p align="center"><sub>The app's own screens with an example conversation. The map is a drawing.</sub></p>
 
-- **Wake word:** say "Hey Jarvis", even with the screen off or the phone locked. Detection runs
-  entirely on the phone (openWakeWord), so no audio leaves it until the wake word fires.
-- **Custom wake word:** import your own openWakeWord `.onnx` model from a file or URL.
-- **Assist gesture:** as the system's Digital assistant app, it also opens from the power-button
-  long-press or whichever assist gesture the phone uses.
-
-A chime tells you the mic is live. You can say the wake word and your request in one breath; speech
-is buffered while the server connection opens.
-
-### Talk naturally
-
-- **Follow-ups:** after a reply it keeps listening for about 4 seconds, so you can continue without
-  repeating the wake word. On-device voice detection (Silero VAD) keeps background noise from
-  holding the conversation open.
-- **Interruptions:** start talking and the assistant stops speaking. Echo cancellation keeps it from
-  hearing itself.
-- **Ending:** say "goodbye", tap **Stop**, or just stay quiet.
-- **Full view:** shows a waveform that reacts to both voices, and the text of the conversation. Green
-  means listening, purple thinking, and blue speaking. The text is hidden on the lock screen.
-- **Typing:** tap the keyboard button to type a message instead. The mic pauses while you type, and
-  the answer is still spoken.
-- **Floating orb:** shrink the assistant and keep talking while you use another app. Tap the orb to
-  expand it, hold it to end, or drag it aside. After 20 seconds of quiet it stops listening.
-- **Audio routing:** it uses a connected Bluetooth, wired, or USB headset, otherwise the loudspeaker,
-  and switches if you plug in or disconnect mid-conversation. Playing media pauses and then resumes.
-
-### Control the phone
+## What you can say
 
 | Say something like | What happens |
 |---|---|
-| "Call Mom" / "Call Mom's mobile" | Finds the contact and places the call |
-| "Text Alex saying I'm running late" | Sends an SMS (never RCS) |
-| "What's Dr. Lee's number?" | Looks up the contact, tolerating misheard names |
-| "Pause the music" / "Next track" | Controls whichever media app is active |
+| "Call Mom" or "Call Mom's mobile" | Finds the contact and calls |
+| "Text Alex that I'm running late" | Sends a text message |
+| "What's Dr. Lee's number?" | Looks up the contact, even if it misheard the name a little |
+| "Pause the music" or "Next track" | Controls the music app that's playing |
 | "Navigate to 123 Main St" | Opens directions in your maps app |
-| "Show me coffee shops nearby" | Shows a place or search in your maps app |
+| "Show me coffee shops nearby" | Shows them in your maps app |
 | "Open the GrapheneOS website" | Opens the page in your browser |
 
-- **Cancel window:** calls, texts, and opening an app show a 3-second countdown with a **Cancel** button
-  first.
-- **How actions run:** the server's agent reaches the phone either through a **tools server** that the
-  phone connects out to, which works anywhere without a VPN, or through a token-protected webhook on
-  the phone, which needs the same LAN or a VPN. You choose in Settings. Clear
-  "call…" and "text… saying…" requests that match exactly one contact are also handled directly on
-  the phone, with duplicates suppressed.
-
-The agent must be set up for the one you choose. For webhooks, see [DEVICE_TOOLS.md](DEVICE_TOOLS.md).
-The tools server is a separate project.
-
-### See how you're protected
-
-A badge in the assistant view shows the weaker of the two connections, conversation and phone actions.
-Tap it to see both.
-
-| Badge | Meaning |
-|---|---|
-| Green, "Encrypted · Phone verified" | Encrypted, and both servers checked this phone's certificate. |
-| Yellow, "Encrypted" | Encrypted; the phone signs in with a token |
-| Red, "Not encrypted" | At least one connection isn't encrypted by the app, such as the webhook |
-| Gray, "Tools offline" | The phone isn't connected to the tools server |
-
-If the tools server uses phone certificates, the app gets and renews one by itself. The key is made in the
-phone's secure hardware and can't be copied off it, so a stolen token is useless without the phone.
-The conversation server can ask for the same certificate. For that, the phone needs its own key for that server, not one
-it shares with other devices.
-Under **Device tools**, the app shows the certificate's CN and serial number, so an admin can find it at the CA.
-
-### Know your context
-
-- **Standing instructions:** facts and preferences you write once (your name, home, how you like
-  answers), sent at the start of every conversation.
-- **Location (optional, off by default):** shares your position for "near me" and "where am I"
-  requests, rounded to about 1 km unless you turn on precise location. Older positions are marked as
-  possibly outdated, and a fresh one is sent mid-conversation if it arrives.
-
-General knowledge, web lookups, home control, and the assistant's voice and personality all come from
-your server and its agent, not this app.
-
-### Keep running
-
-- Wake-word listening and device tools restart after a reboot, once you unlock the phone.
-- Dropped connections are retried automatically during a conversation.
-- With a tools server, the phone keeps one connection open and reconnects when it changes networks.
-- With webhooks, the phone tells the server its current address each time, so actions work on home
-  Wi-Fi or over WireGuard. The app must be included in the tunnel's per-app list.
-
-## How it works
-
-```
- Phone                                               Your server
- wake word / assist gesture
-   -> mic -> echo cancel -> 24 kHz audio -- WSS -->  speech2speech -> agent
- speaker  <----------- 24 kHz audio ------- WSS ---       |
- phone actions, one of:                                   |  calls, texts, music, ...
-   connection out ------------------ WSS -->  tools server <- MCP -+
-   webhook server :8767  <---------- HTTP + token --------+
-```
-
-**What leaves the phone:** during a conversation, your server receives the audio, your standing
-instructions, your location (if sharing is on), and what the agent needs to reach the phone: a code
-that is new for each conversation with a tools server, or the webhook address and token. Contact
-matches are returned when the agent looks someone up. Webhooks use plain HTTP, so keep them to a
-trusted LAN or the WireGuard tunnel. The camera is used only while you scan a pairing code.
+It can answer everything else that the AI on your server can, such as questions, web searches, or controlling your home.
 
 ## Get started
 
-You need a Pixel running GrapheneOS (Android 13 / API 33 or later; also tested on a Samsung with Android 14), a reachable speech2speech server,
-and, for navigation, a maps app such as Organic Maps or OsmAnd.
+**You need:**
 
-Follow [INSTALL.md](INSTALL.md) to install the APK and set it up. A checklist in the app's settings
-walks through each permission. Server details are entered on the phone, not built into the APK.
+- **A phone with Android 13 or later.** It's made for Pixel phones with GrapheneOS, and also tested on a Samsung Galaxy Z Fold3 with Android 14.
+- **An enCadence server.** Did someone invite you? Then they have one. Otherwise, [set one up](https://github.com/winoiknow/enCadence-voice/wiki/Before-you-start).
+- **A maps app** for directions, such as Organic Maps, OsmAnd or Google Maps.
 
-## Build from source
+### 1. Install the app
 
-1. Open the project in Android Studio, which supplies the JDK and SDK and writes the SDK path to
-   `local.properties`.
-2. Optionally, add `s2s.host`, `s2s.model`, and `s2s.token` to `local.properties` to pre-fill the
-   server settings in debug builds. See `local.properties.example`. The file is git-ignored, but the
-   values are compiled into debug APKs, so don't share those. Release builds leave them blank.
-3. Run the `app` configuration on a connected phone, or use the command line (needs JDK 17):
+On your phone, open the [newest release](https://github.com/winoiknow/encadence-mobile-assistant/releases/latest), download the `.apk` file, and tap it.
+Android asks once whether to allow that. On GrapheneOS, leave **Network** allowed.
 
-   ```
-   ./gradlew :app:installDebug
-   ```
+### 2. Connect it with one code
 
-## Project layout
+<img src="docs/images/connect.png" alt="The top of the app, with the button Scan setup code" width="280" align="right">
 
-```
-app/src/main/java/com/homelab/voiceassistant/
-  MainActivity.kt    Settings screen and setup checklist
-  BootReceiver.kt    Restarts device tools after a reboot
-  audio/             Capture, resampling, playback, chime, voice detection
-  config/            On-device settings
-  location/          Optional location sharing
-  realtime/          Server connection, conversation control, on-device call/text commands
-  tools/             Phone actions, tools server connection, pairing, webhook server
-  ui/                Full view, floating orb, cancel window
-  voice/             Digital assistant integration
-  wake/              Wake-word detection and microphone hand-off
-  media/             Placeholder for richer media control (not implemented)
-```
+In the enCadence console, open **My devices → Add device → Phone**. It shows a QR code. Or ask your admin to make one for you.
 
-## Documents
+In the app, tap **Scan setup code** and scan it. That sets up everything: the conversation, the phone actions, and the phone's own key.
 
-| File | What it is |
+A code works once, for 10 minutes. Can't scan it? Tap **Type setup code**.
+
+*No console? You can also [enter the server yourself](INSTALL.md#3a-server-connection).*
+
+<br clear="all">
+
+### 3. Allow what it needs
+
+<img src="docs/images/checklist.png" alt="The checklist in the app, with a green check mark in every row" width="280" align="right">
+
+Tap the button in each row, until every row has a green ✓.
+
+- **Digital assistant app:** so that it listens, also after a restart. Choose **Voice Assistant** in the list.
+- **Microphone:** to hear you.
+- **Notifications:** Android shows one while the assistant is listening.
+- **Phone actions:** for contacts, calls and texts. Skip it if you don't want those.
+- **Display over other apps:** for the assistant itself, and the **Cancel** button.
+- **Unrestricted battery:** so that Android doesn't stop it overnight.
+
+Does Android say that a setting is *restricted*? In Android's settings for the app, tap **⋮**, then **Allow restricted settings**.
+
+<br clear="all">
+
+### 4. Say "Hey Jarvis"
+
+Wait for the chime and ask something. It works with the screen off, too.
+
+**Something doesn't work?** See the [Family guide](https://github.com/winoiknow/enCadence-voice/wiki/Family-guide#if-something-doesnt-work), or [Troubleshooting](https://github.com/winoiknow/enCadence-voice/wiki/Troubleshooting) for admins.
+
+## Good to know
+
+<img src="docs/images/typing.png" alt="Typing a message in the assistant" width="220" align="right">
+
+- **Just keep talking.** It listens for about 4 seconds after each answer. To stop, say "goodbye", tap the red button, or stay quiet.
+- **Interrupt it** by talking. It stops and listens.
+- **Type instead** with the keyboard button. The microphone pauses meanwhile.
+- **Use another app** by shrinking the assistant to a floating circle. Tap it to come back, hold it to stop, or drag it aside.
+- **The colors:** green is listening, purple is thinking, blue is speaking.
+- **Headphones and Bluetooth** work, also when you connect them during a conversation. Music pauses, then goes on.
+- **On the lock screen** it hides the text of the conversation, and opens apps only once you unlock.
+- **Tell it about yourself** under **Instructions**, such as your name or how you like answers.
+- **Another wake word?** Import your own openWakeWord model (`.onnx`).
+
+<br clear="all">
+
+## Your privacy
+
+- **Nothing you say leaves the phone before the wake word.** The phone recognizes it by itself.
+- **During a conversation,** your server gets your voice, your instructions, and your location if you share it. It passes them to the AI and voice services that its admin chose.
+- **Your location is off** until you turn it on, and then only accurate to about 1 km unless you choose **Precise location**.
+- **Contacts stay on the phone.** Only matching entries go to the AI, when it looks someone up.
+- **The camera** is used only while you scan a code.
+
+The badge at the top shows how you're protected. Tap it for details:
+
+| Badge | Meaning |
 |---|---|
-| [INSTALL.md](INSTALL.md) | Installation, setup, and tuning |
-| [DEVICE_TOOLS.md](DEVICE_TOOLS.md) | Webhook contract for the server's agent |
-| [CHANGELOG.md](CHANGELOG.md) | Release notes |
-| [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | Development phases, status, and findings |
-| [DECISIONS.md](DECISIONS.md) | Key design decisions |
-| [TEST_MATRIX.md](TEST_MATRIX.md) | Acceptance tests |
-| [graphene-assistant-plan.md](graphene-assistant-plan.md) | Original technical reference |
-| [REVERSE_CHANNEL_SPEC.md](REVERSE_CHANNEL_SPEC.md) | Earlier design for a phone-initiated channel, replaced by the tools server |
+| 🟢 **Encrypted · Phone verified** | Encrypted, and both servers checked this phone's certificate. A copied key would be useless |
+| 🟡 **Encrypted** | Encrypted, and the phone signs in with its key |
+| 🔴 **Not encrypted** | At least one connection isn't encrypted by the app |
+| ⚪ **Tools offline** | The phone isn't connected for calls, maps and so on |
+
+## For admins and developers
+
+| Page | What's in it |
+|---|---|
+| [The wiki](https://github.com/winoiknow/enCadence-voice/wiki) | The whole system: server, reverse proxy, certificates, troubleshooting |
+| [INSTALL.md](INSTALL.md) | Setting up a phone by hand, tuning the wake word, and installing over USB |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | How it works, building it, and all other documents |
+| [CHANGELOG.md](CHANGELOG.md) | What's new |
+
+The rest of enCadence: [console and installer](https://github.com/winoiknow/enCadence-voice) ·
+[speech2speech](https://github.com/winoiknow/encadence-speech2speech) ·
+[Device Tools Server](https://github.com/winoiknow/encadence-device-tools) ·
+[room speaker](https://github.com/winoiknow/encadence-smart-speaker)
 
 ## License
 
