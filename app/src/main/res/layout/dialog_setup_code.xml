@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="12dp">
+
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:labelFor="@id/setupServer" android:text="@string/tools_server_label" />
+    <EditText android:id="@+id/setupServer" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:hint="@string/connect_server_hint"
+        android:inputType="textUri" android:autofillHints="" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:labelFor="@id/setupCode" android:text="@string/connect_code_label" android:paddingTop="12dp" />
+    <EditText android:id="@+id/setupCode" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:hint="@string/tools_code_hint"
+        android:inputType="textCapCharacters|textNoSuggestions" android:autofillHints="" />
+</LinearLayout>

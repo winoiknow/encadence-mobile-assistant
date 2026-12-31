@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -36,6 +37,7 @@ import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.tools.DeviceChannel
 import com.homelab.voiceassistant.tools.Pairing
+import com.homelab.voiceassistant.tools.Setup
 import com.homelab.voiceassistant.tools.ToolsLink
 import com.homelab.voiceassistant.tools.WebhookEndpoint
 import com.homelab.voiceassistant.tools.WebhookService
@@ -58,6 +60,8 @@ class MainActivity : AppCompatActivity() {
     private val webhook by lazy { WebhookConfig(this) }
     private val toolsServer by lazy { ToolsServerConfig(this) }
     private val location by lazy { LocationConfig(this) }
+    /** The screen is catching up with settings that were already saved, so its switches must not act. */
+    private var showing = false
     private var netCallback: ConnectivityManager.NetworkCallback? = null
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -69,8 +73,13 @@ class MainActivity : AppCompatActivity() {
 
     private val scanPairing = registerForActivityResult(ScanContract()) { result ->
         val text = result.contents ?: return@registerForActivityResult // backed out
+        val setup = Pairing.parseSetup(text)
         val invite = Pairing.parseInvite(text)
-        if (invite == null) toast(getString(R.string.tools_bad_qr)) else confirmPairing(invite)
+        when {
+            setup != null -> confirmSetup(setup)
+            invite != null -> confirmPairing(invite)
+            else -> toast(getString(R.string.tools_bad_qr))
+        }
     }
 
     // Phase 6: runtime-permission and role requests for the setup checklist. Both just refresh
@@ -174,6 +183,7 @@ class MainActivity : AppCompatActivity() {
         toolsToken.text = webhook.token
         toolsEnabled.isChecked = webhook.enabled
         toolsEnabled.setOnCheckedChangeListener { _, checked ->
+            if (showing) return@setOnCheckedChangeListener
             webhook.enabled = checked
             restartTools()
             toast(if (checked) "Device tools on" else "Device tools off")
@@ -185,6 +195,8 @@ class MainActivity : AppCompatActivity() {
             toast("Token regenerated")
         }
         wireToolsServer()
+        findViewById<Button>(R.id.scanSetup).setOnClickListener { scan(R.string.connect_scan_prompt) }
+        findViewById<Button>(R.id.typeSetup).setOnClickListener { typeSetup() }
 
         // Location (opt-in "near me" origin)
         val locEnabled = findViewById<Switch>(R.id.locationEnabled)
@@ -250,12 +262,112 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    // ---- Everything at once, with a setup code from the enCadence console ----
+
+    private fun scan(prompt: Int) = scanPairing.launch(
+        ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false)
+            .setOrientationLocked(false).setPrompt(getString(prompt)),
+    )
+
+    private fun typeSetup() {
+        val form = layoutInflater.inflate(R.layout.dialog_setup_code, null)
+        AlertDialog.Builder(this).setTitle(R.string.connect_type).setView(form)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.connect_continue) { _, _ ->
+                val address = Pairing.serverAddress(form.findViewById<EditText>(R.id.setupServer).text.toString())
+                val code = form.findViewById<EditText>(R.id.setupCode).text.toString()
+                when {
+                    address == null -> toast(getString(R.string.tools_bad_server))
+                    code.isBlank() -> toast(getString(R.string.connect_bad_code))
+                    else -> confirmSetup(Pairing.Invite(address, code))
+                }
+            }.show()
+    }
+
+    /** A setup code can come from anyone, so name the server and what it will be able to do. */
+    private fun confirmSetup(invite: Pairing.Invite) {
+        val replaces = if (server.isConfigured || toolsServer.token != null) "\n\n" + getString(R.string.connect_replaces) else ""
+        AlertDialog.Builder(this).setTitle(R.string.connect_title)
+            .setMessage(getString(R.string.connect_message, invite.server.removePrefix("https://")) + replaces)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.connect_do) { _, _ -> setUp(invite) }
+            .show()
+    }
+
+    private fun setUp(invite: Pairing.Invite) = whileWaiting(R.string.connect_busy, {
+        // Saved at once: the code works only once, and the key is never shown again.
+        Setup.redeem(invite.server, invite.code).also { server.host = it.url; server.token = it.key; server.model = it.models.first() }
+    }) { settings ->
+        showServer()
+        if (settings.models.size == 1) pairAfterSetup(settings) else {
+            AlertDialog.Builder(this).setTitle(R.string.connect_model).setCancelable(false)
+                .setItems(settings.models.toTypedArray()) { _, i ->
+                    server.model = settings.models[i]
+                    showServer()
+                    pairAfterSetup(settings)
+                }.show()
+        }
+    }
+
+    private fun pairAfterSetup(settings: Setup.Settings) {
+        val tools = settings.tools ?: return setupDone(getString(R.string.connect_done_talk))
+        whileWaiting(R.string.tools_pairing, {
+            toolsServer.save(Pairing.pair(tools.server, tools.code))
+            toolsServer.useServer = true
+            webhook.enabled = true
+        }, onProblem = { problem ->
+            AlertDialog.Builder(this).setMessage(getString(R.string.connect_half, problem))
+                .setNegativeButton(R.string.connect_later, null)
+                .setPositiveButton(R.string.connect_again) { _, _ -> pairAfterSetup(settings) }
+                .show()
+        }) {
+            showing = true
+            findViewById<Switch>(R.id.toolsEnabled).isChecked = true
+            findViewById<RadioGroup>(R.id.toolsRoute).check(R.id.routeServer)
+            showing = false
+            findViewById<EditText>(R.id.toolsServer).setText(tools.server.removePrefix("https://"))
+            restartTools()
+            refreshToolsServer()
+            setupDone(getString(R.string.connect_done))
+        }
+    }
+
+    private fun setupDone(message: String) {
+        AlertDialog.Builder(this).setMessage(message).setPositiveButton(android.R.string.ok, null).show()
+    }
+
+    /** Otherwise Save would put back what the fields still show. */
+    private fun showServer() {
+        findViewById<EditText>(R.id.host).setText(server.host)
+        findViewById<EditText>(R.id.model).setText(server.model)
+        findViewById<EditText>(R.id.token).setText(server.token)
+    }
+
+    /** Run [work] in the background behind a message. The screen can't turn meanwhile, which would lose the answer. */
+    private fun <T> whileWaiting(message: Int, work: () -> T, onProblem: (String) -> Unit = ::setupDone, then: (T) -> Unit) {
+        val before = requestedOrientation
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        val waiting = AlertDialog.Builder(this).setMessage(message).setCancelable(false).show()
+        Thread {
+            val result = runCatching(work)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                waiting.dismiss()
+                requestedOrientation = before
+                result.onSuccess(then).onFailure {
+                    onProblem(if (it is Pairing.PairingException) it.message!! else getString(R.string.connect_not_stored, it.javaClass.simpleName))
+                }
+            }
+        }.start()
+    }
+
     // ---- Device tools through a tools server ----
 
     private fun wireToolsServer() {
         val route = findViewById<RadioGroup>(R.id.toolsRoute)
         route.check(if (toolsServer.useServer) R.id.routeServer else R.id.routeWebhook)
         route.setOnCheckedChangeListener { _, id ->
+            if (showing) return@setOnCheckedChangeListener
             toolsServer.useServer = id == R.id.routeServer
             restartTools()
             refreshToolsServer()
@@ -263,12 +375,7 @@ class MainActivity : AppCompatActivity() {
         val server = findViewById<EditText>(R.id.toolsServer)
         val code = findViewById<EditText>(R.id.pairingCode)
         server.setText(toolsServer.server?.removePrefix("https://"))
-        findViewById<Button>(R.id.scanPairing).setOnClickListener {
-            scanPairing.launch(
-                ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false)
-                    .setOrientationLocked(false).setPrompt(getString(R.string.tools_scan_prompt)),
-            )
-        }
+        findViewById<Button>(R.id.scanPairing).setOnClickListener { scan(R.string.tools_scan_prompt) }
         findViewById<Button>(R.id.pair).setOnClickListener {
             val address = Pairing.serverAddress(server.text.toString())
             when {

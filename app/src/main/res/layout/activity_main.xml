@@ -9,6 +9,18 @@
         android:orientation="vertical"
         android:padding="24dp">
 
+        <!-- Everything at once, with a setup code -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/connect_section" android:textSize="22sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/connect_subtitle" android:textSize="14sp"
+            android:paddingTop="2dp" android:paddingBottom="8dp" />
+        <Button android:id="@+id/scanSetup" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="@string/connect_scan" />
+        <Button android:id="@+id/typeSetup" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginBottom="24dp"
+            android:text="@string/connect_type" style="?android:attr/borderlessButtonStyle" />
+
         <!-- Setup & permissions (Phase 6 onboarding + ongoing status) -->
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="@string/setup_section" android:textSize="22sp" android:textStyle="bold" />
