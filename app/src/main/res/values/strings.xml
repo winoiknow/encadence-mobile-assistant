@@ -32,7 +32,8 @@
     <string name="setup_battery_title">Unrestricted battery</string>
     <string name="status_granted">Granted ✓</string>
     <string name="status_missing">Required — tap to grant</string>
-    <string name="assistant_ok">Digital assistant ✓</string>
+    <string name="assistant_ok">Active ✓</string>
+    <string name="banner_description">enCadence Voice Assistant</string>
     <string name="assistant_partial">Role set but not bound — re-select to fix boot restart</string>
     <string name="assistant_not_started">Chosen, but Android hasn\'t started it. Restart the phone.</string>
     <string name="assistant_missing">Required — set as Digital assistant (enables wake word + boot restart)</string>

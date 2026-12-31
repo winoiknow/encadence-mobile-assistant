@@ -158,6 +158,7 @@ For a full acceptance pass, work through [TEST_MATRIX.md](TEST_MATRIX.md).
 
 | Symptom | Likely cause / fix |
 |---------|--------------------|
+| After updating the app, the checklist says Android hasn't started the assistant | Restart the phone. Android 17 can fail to start it again during an update. Until then the wake word works once you've opened the app, but the assist gesture doesn't. |
 | Wake doesn't survive reboot | `voice_interaction_service` not set — re-pick the app as **Digital assistant app** (§3b), not just the role. |
 | "No usable network" / socket won't connect | GrapheneOS **per-app network** toggle is off (§3e), or airplane mode. |
 | Webhooks unreachable over WireGuard (but ping works) | App isn't in the tunnel's **routed apps** (split tunnel). Add it (§4b). |
