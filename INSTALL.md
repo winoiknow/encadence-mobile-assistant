@@ -11,7 +11,8 @@ services are used or required. Plan ~15 minutes for a first device.
 
 ## 1. Prerequisites
 
-- A **GrapheneOS** Pixel (this build targets API 33–35, arm64).
+- A **GrapheneOS** Pixel (this build targets API 33–35, arm64). Other Android phones can work too: it was
+  tested on a Samsung Galaxy Z Fold3 with Android 14. GrapheneOS-only steps, such as §3e, don't apply there.
 - Your **s2s server** reachable from the phone — on the LAN, or over a **WireGuard** tunnel when
   away from home (cell / foreign Wi-Fi are NAT'd and not directly reachable; the VPN overlay is what
   makes both inbound webhooks and the audio socket work in the field).
@@ -61,7 +62,7 @@ the server connection (3a) and pairs the phone for phone actions, so continue at
 - Tap **Save**.
 
 ### 3b. Digital assistant role  ⚠️ required for boot survival
-- Tap **Set assistant** → pick this app as the **Digital assistant app**.
+- Tap **Set**. Android's settings page for it opens: pick this app as the **Digital assistant app**.
 - This sets both the assistant **role** *and* `voice_interaction_service`. The latter is what makes
   the always-listening wake service **auto-restart after a reboot** (after first unlock). Granting
   only the role (e.g. via `cmd role`) is **not enough** — the listener won't come back at boot.
