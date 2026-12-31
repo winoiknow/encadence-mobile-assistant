@@ -1,8 +1,10 @@
+<p align="center"><img src="docs/banner.png" alt="enCadence Voice assistant for Android" width="100%"></p>
+
 # GrapheneOS Voice Assistant
 
 A Google-free voice assistant for GrapheneOS. Say the wake word and talk: the phone streams your
 speech to a self-hosted, OpenAI-Realtime-compatible speech-to-speech server
-(`winoiknow/speech2speech`), plays back the spoken reply, and carries out phone actions such as
+(`winoiknow/encadence-speech2speech`), plays back the spoken reply, and carries out phone actions such as
 calls, texts, music, and navigation.
 
 There are no Play Services, FCM, Google `SpeechRecognizer`, or SafetyNet/Play Integrity anywhere in
