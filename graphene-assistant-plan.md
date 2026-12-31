@@ -1,7 +1,7 @@
 # GrapheneOS Voice Assistant Implementation Plan
 
 A Google-free, on-device-triggered voice assistant that streams speech-to-speech to your
-OpenAI-Realtime-compliant server (`winoiknow/speech2speech`) and executes phone actions via
+OpenAI-Realtime-compliant server (`winoiknow/encadence-speech2speech`) and executes phone actions via
 the model's function-calling.
 
 > **Targeting note:** Your server emulates the **GA** Realtime interface. Everywhere below that

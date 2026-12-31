@@ -7,7 +7,7 @@ plan**: ordered phases, each with a concrete objective, scope, deliverables, and
 exit criterion you can demo before moving on.
 
 - **Target:** GrapheneOS on Pixel, `minSdk = 33`, `targetSdk = 35`, Kotlin.
-- **Backend:** your OpenAI-Realtime-GA-compatible s2s server (`winoiknow/speech2speech`) at
+- **Backend:** your OpenAI-Realtime-GA-compatible s2s server (`winoiknow/encadence-speech2speech`) at
   `wss://YOUR-HOST/v1/realtime`. You own both ends of the wire protocol.
 - **Guiding constraint:** no Google services anywhere in the path — no Play Services, no FCM,
   no Google `SpeechRecognizer`, no SafetyNet/Play Integrity.

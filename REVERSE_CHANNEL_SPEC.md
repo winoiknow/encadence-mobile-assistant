@@ -45,7 +45,7 @@ connection, answers pings, and routes tool calls.
 ## 3. Architecture
 
 ```
-                         ┌─────────────────────── server side (winoiknow/speech2speech infra) ──────────────────────┐
+                         ┌─────────────────────── server side (winoiknow/encadence-speech2speech infra) ────────────┐
   ┌───────────┐  wss     │  ┌──────────────────┐         internal call          ┌───────────────┐                   │
   │  Phone    │─────────────▶│  Device Gateway  │◀───────────────────────────────│  Hermes skill │                   │
   │ DeviceCh. │  (outbound,  │  registry +      │   "run tool X on device Y" →   │ (tool caller) │                   │
@@ -125,7 +125,7 @@ token's identity or a separate stable per-install UUID.)
 - **Concurrency:** allow N in-flight calls per device (correlation ids make this safe). Cap if needed.
 
 The gateway is a small WebSocket server (FastAPI/Starlette `websockets`, or whatever the s2s stack
-uses). It lives in the **server repo** (`winoiknow/speech2speech` or the Hermes service), not here.
+uses). It lives in the **server repo** (`winoiknow/encadence-speech2speech` or the Hermes service), not here.
 
 ---
 
