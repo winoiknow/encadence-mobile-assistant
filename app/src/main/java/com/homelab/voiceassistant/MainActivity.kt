@@ -93,7 +93,20 @@ class MainActivity : AppCompatActivity() {
 
     private val requestAssistantRole = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
-    ) { refreshSetup() }
+    ) {
+        refreshSetup()
+        // Some phones, such as Samsung's, refuse at once without asking. The person then has to choose it
+        // in Android's settings. A slower "no" came from the person, so leave it at that.
+        val asked = SystemClock.elapsedRealtime() - assistantRequestedAt > REFUSED_AT_ONCE_MS
+        if (!asked && assistantState() == AssistantState.NONE) openAssistantSettings()
+    }
+    private var assistantRequestedAt = 0L
+
+    private fun openAssistantSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+            .onSuccess { toast(getString(R.string.assistant_choose)) }
+            .onFailure { toast(getString(R.string.assistant_choose_yourself)) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -485,9 +498,10 @@ class MainActivity : AppCompatActivity() {
             // latter is what makes the wake listener auto-restart at boot — see DEVELOPMENT_PLAN).
             val rm = getSystemService(RoleManager::class.java)
             if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                assistantRequestedAt = SystemClock.elapsedRealtime()
                 requestAssistantRole.launch(rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
             } else {
-                startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+                openAssistantSettings()
             }
         }
         findViewById<Button>(R.id.setupMicBtn).setOnClickListener {
@@ -719,6 +733,7 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val ASSISTANT_START_MS = 5_000L
+        const val REFUSED_AT_ONCE_MS = 1_000L
 
         // Pre-granted in onboarding because device-tool webhooks have no Activity to prompt from.
         val TOOL_PERMS = arrayOf(

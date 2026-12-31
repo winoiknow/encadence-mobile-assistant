@@ -18,6 +18,8 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 ### Fixed
 
 - The top of the settings is no longer hidden under the status bar.
+- Some phones, such as Samsung's, don't let an app ask to become the assistant. "Set" now opens Android's
+  settings page for it there.
 - "Set" is off when the assistant is chosen but Android hasn't started it. It did nothing there; a restart of the
   phone helps.
 
