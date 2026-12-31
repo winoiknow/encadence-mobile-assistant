@@ -19,6 +19,7 @@ import com.homelab.voiceassistant.wake.WakeWordService
 class AssistantInteractionService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
+        ready = true
         Log.i(TAG, "VoiceInteractionService ready (selected as Digital assistant)")
         // Permitted-starter context for the mic FGS (Android 14+). Start wake listening only if
         // the user has it enabled (the toggle lets them stop the CPU/battery cost entirely).
@@ -26,7 +27,16 @@ class AssistantInteractionService : VoiceInteractionService() {
         if (WebhookConfig(this).enabled) WebhookService.start(this)
     }
 
+    override fun onShutdown() {
+        ready = false
+        super.onShutdown()
+    }
+
     companion object {
         private const val TAG = "AssistantVIS"
+
+        /** Whether Android has started us as the assistant. The setting alone doesn't say that. */
+        @Volatile var ready = false
+            private set
     }
 }

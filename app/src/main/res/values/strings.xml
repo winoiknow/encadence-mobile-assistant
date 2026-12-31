@@ -34,6 +34,7 @@
     <string name="status_missing">Required — tap to grant</string>
     <string name="assistant_ok">Digital assistant ✓</string>
     <string name="assistant_partial">Role set but not bound — re-select to fix boot restart</string>
+    <string name="assistant_not_started">Chosen, but Android hasn\'t started it. Restart the phone.</string>
     <string name="assistant_missing">Required — set as Digital assistant (enables wake word + boot restart)</string>
     <string name="btn_grant">Grant</string>
     <string name="btn_set">Set</string>

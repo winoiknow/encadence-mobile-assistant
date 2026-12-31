@@ -8,6 +8,30 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ---
 
+## [0.12.0] — 2026-12-31
+
+### Added
+
+- **One setup code from the enCadence console.** "Scan setup code" gets the server address, a key and the
+  models, and pairs the phone for phone actions. The code can be typed too. If the pairing part fails,
+  talking still works, and pairing can be tried again without a new code.
+- **The phone's certificate also protects conversations.** If the conversation server uses certificates, the
+  app presents the one it already has, and the badge turns green when both servers checked it. If the server
+  refuses the phone, the app says why.
+
+### Changed
+
+- New app icon, including a version for themed icons.
+
+### Fixed
+
+- The app now notices when the server ends a conversation.
+- After an app update, the wake word and phone actions could stay off. Phone actions now start again by
+  themselves, and opening the app starts the wake word. The checklist says so if Android hasn't started the
+  assistant.
+
+---
+
 ## [0.11.0] — 2026-12-29
 
 ### Added

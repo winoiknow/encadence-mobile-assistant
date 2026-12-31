@@ -14,6 +14,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.View
@@ -41,6 +43,7 @@ import com.homelab.voiceassistant.tools.Setup
 import com.homelab.voiceassistant.tools.ToolsLink
 import com.homelab.voiceassistant.tools.WebhookEndpoint
 import com.homelab.voiceassistant.tools.WebhookService
+import com.homelab.voiceassistant.voice.AssistantInteractionService
 import com.homelab.voiceassistant.wake.WakeModelStore
 import com.homelab.voiceassistant.wake.WakeWordService
 import com.journeyapps.barcodescanner.ScanContract
@@ -242,6 +245,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         // Permissions/roles may have changed in a system screen we launched — re-reflect them.
+        restoreServices()
         refreshSetup()
         refreshToolsUrl()
         refreshLocationStatus()
@@ -430,8 +434,18 @@ class MainActivity : AppCompatActivity() {
     /** Apply a change to whether or how Hermes reaches this phone. */
     private fun restartTools() {
         WebhookService.stop(this)
+        startTools()
+    }
+
+    private fun startTools() {
         val ready = !toolsServer.useServer || toolsServer.token != null
         if (webhook.enabled && ready) WebhookService.start(this)
+    }
+
+    /** Start what should be on but isn't, such as after an update. Does nothing for what is running. */
+    private fun restoreServices() {
+        if (wake.enabled && granted(Manifest.permission.RECORD_AUDIO)) WakeWordService.start(this)
+        startTools()
     }
 
     private fun refreshToolsServer() {
@@ -523,6 +537,7 @@ class MainActivity : AppCompatActivity() {
         val assistantBtn = findViewById<Button>(R.id.setupAssistantBtn)
         when (assistantState()) {
             AssistantState.BOUND -> { assistantStatus.text = getString(R.string.assistant_ok); assistantBtn.isEnabled = false }
+            AssistantState.NOT_STARTED -> { assistantStatus.text = getString(R.string.assistant_not_started); assistantBtn.isEnabled = true }
             AssistantState.ROLE_ONLY -> { assistantStatus.text = getString(R.string.assistant_partial); assistantBtn.isEnabled = true }
             AssistantState.NONE -> { assistantStatus.text = getString(R.string.assistant_missing); assistantBtn.isEnabled = true }
         }
@@ -543,15 +558,25 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(buttonId).isEnabled = !ok
     }
 
-    private enum class AssistantState { BOUND, ROLE_ONLY, NONE }
+    private enum class AssistantState { BOUND, NOT_STARTED, ROLE_ONLY, NONE }
 
-    /** BOUND = our VoiceInteractionService is the active one (auto-restarts at boot). */
+    /**
+     * BOUND = our VoiceInteractionService is the active one (auto-restarts at boot). NOT_STARTED = it is
+     * chosen, but Android hasn't started it, which can happen after an update.
+     */
     private fun assistantState(): AssistantState {
         val vis = runCatching {
             Settings.Secure.getString(contentResolver, "voice_interaction_service")
         }.getOrNull()
         val ours = "$packageName/.voice.AssistantInteractionService"
-        if (vis != null && (vis == ours || vis.startsWith("$packageName/"))) return AssistantState.BOUND
+        if (vis != null && (vis == ours || vis.startsWith("$packageName/"))) {
+            if (AssistantInteractionService.ready) return AssistantState.BOUND
+            val age = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+            if (age > ASSISTANT_START_MS) return AssistantState.NOT_STARTED
+            // The app itself has only just started, so give Android a moment and look again.
+            window.decorView.postDelayed({ if (!isDestroyed) refreshSetup() }, ASSISTANT_START_MS)
+            return AssistantState.BOUND
+        }
         val roleHeld = getSystemService(RoleManager::class.java)
             ?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
         // If the secure setting is unreadable, treat a held role as bound (selecting via the
@@ -681,6 +706,8 @@ class MainActivity : AppCompatActivity() {
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     private companion object {
+        const val ASSISTANT_START_MS = 5_000L
+
         // Pre-granted in onboarding because device-tool webhooks have no Activity to prompt from.
         val TOOL_PERMS = arrayOf(
             Manifest.permission.READ_CONTACTS,
