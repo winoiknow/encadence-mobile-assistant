@@ -93,7 +93,20 @@ class MainActivity : AppCompatActivity() {
 
     private val requestAssistantRole = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
-    ) { refreshSetup() }
+    ) {
+        refreshSetup()
+        // Some phones, such as Samsung's, refuse at once without asking. The person then has to choose it
+        // in Android's settings. A slower "no" came from the person, so leave it at that.
+        val asked = SystemClock.elapsedRealtime() - assistantRequestedAt > REFUSED_AT_ONCE_MS
+        if (!asked && assistantState() == AssistantState.NONE) openAssistantSettings()
+    }
+    private var assistantRequestedAt = 0L
+
+    private fun openAssistantSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
+            .onSuccess { toast(getString(R.string.assistant_choose)) }
+            .onFailure { toast(getString(R.string.assistant_choose_yourself)) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -485,9 +498,10 @@ class MainActivity : AppCompatActivity() {
             // latter is what makes the wake listener auto-restart at boot — see DEVELOPMENT_PLAN).
             val rm = getSystemService(RoleManager::class.java)
             if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                assistantRequestedAt = SystemClock.elapsedRealtime()
                 requestAssistantRole.launch(rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
             } else {
-                startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+                openAssistantSettings()
             }
         }
         findViewById<Button>(R.id.setupMicBtn).setOnClickListener {
@@ -535,12 +549,18 @@ class MainActivity : AppCompatActivity() {
         // (voice_interaction_service), since the role alone doesn't survive-restart the listener.
         val assistantStatus = findViewById<TextView?>(R.id.setupAssistantStatus) ?: return
         val assistantBtn = findViewById<Button>(R.id.setupAssistantBtn)
-        when (assistantState()) {
-            AssistantState.BOUND -> { assistantStatus.text = getString(R.string.assistant_ok); assistantBtn.isEnabled = false }
-            AssistantState.NOT_STARTED -> { assistantStatus.text = getString(R.string.assistant_not_started); assistantBtn.isEnabled = true }
-            AssistantState.ROLE_ONLY -> { assistantStatus.text = getString(R.string.assistant_partial); assistantBtn.isEnabled = true }
-            AssistantState.NONE -> { assistantStatus.text = getString(R.string.assistant_missing); assistantBtn.isEnabled = true }
-        }
+        val state = assistantState()
+        assistantStatus.text = getString(
+            when (state) {
+                AssistantState.BOUND -> R.string.assistant_ok
+                AssistantState.NOT_STARTED -> R.string.assistant_not_started
+                AssistantState.ROLE_ONLY -> R.string.assistant_partial
+                AssistantState.NONE -> R.string.assistant_missing
+            },
+        )
+        assistantStatus.setDone(state == AssistantState.BOUND)
+        // Choosing it again does nothing when it's already chosen; only a restart of the phone helps then.
+        assistantBtn.isEnabled = state == AssistantState.ROLE_ONLY || state == AssistantState.NONE
 
         bindRow(R.id.setupMicStatus, R.id.setupMicBtn, granted(Manifest.permission.RECORD_AUDIO))
         val notifOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -553,10 +573,16 @@ class MainActivity : AppCompatActivity() {
 
     /** Set a checklist row's status text + button enablement from a granted flag. */
     private fun bindRow(statusId: Int, buttonId: Int, ok: Boolean) {
-        findViewById<TextView>(statusId).text =
-            getString(if (ok) R.string.status_granted else R.string.status_missing)
+        findViewById<TextView>(statusId).apply {
+            text = getString(if (ok) R.string.status_granted else R.string.status_missing)
+            setDone(ok)
+        }
         findViewById<Button>(buttonId).isEnabled = !ok
     }
+
+    /** Green when done, amber when something is left to do. */
+    private fun TextView.setDone(ok: Boolean) =
+        setTextColor(ContextCompat.getColor(context, if (ok) R.color.status_done else R.color.status_to_do))
 
     private enum class AssistantState { BOUND, NOT_STARTED, ROLE_ONLY, NONE }
 
@@ -707,6 +733,7 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val ASSISTANT_START_MS = 5_000L
+        const val REFUSED_AT_ONCE_MS = 1_000L
 
         // Pre-granted in onboarding because device-tool webhooks have no Activity to prompt from.
         val TOOL_PERMS = arrayOf(
