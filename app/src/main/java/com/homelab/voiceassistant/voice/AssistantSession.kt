@@ -1,6 +1,7 @@
 package com.homelab.voiceassistant.voice
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.service.voice.VoiceInteractionSession
 import android.util.Log
@@ -30,14 +31,18 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        if (ScreenReader.isLook(args)) return
+        if (ScreenReader.isLook(args)) return ScreenReader.onOpened(this)
         Log.i(TAG, "onShow: assist triggered (showFlags=$showFlags)")
         ConversationController.startTurn(appContext, TurnReason.ASSIST_GESTURE)
         hide()
     }
 
     override fun onHandleAssist(state: AssistState) {
-        if (ScreenReader.onScreen(appContext, state)) hide()
+        ScreenReader.onScreen(appContext, state)
+    }
+
+    override fun onHandleScreenshot(screenshot: Bitmap?) {
+        ScreenReader.onPicture(screenshot)
     }
 
     private companion object { const val TAG = "AssistantSession" }

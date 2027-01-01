@@ -70,6 +70,8 @@ internal class OrbOverlay {
         orb = null; bubble = null; wm = null
     }
 
+    fun setSeen(seen: Boolean) { listOfNotNull(orb, bubble).forEach { it.alpha = if (seen) 1f else 0f } }
+
     fun render() {
         val o = orb ?: return
         val b = bubble ?: return

@@ -5,6 +5,7 @@ import android.app.assist.AssistStructure.ViewNode
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -12,66 +13,107 @@ import android.service.voice.VoiceInteractionSession
 import android.text.InputType
 import android.util.Log
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
+import com.homelab.voiceassistant.ui.TurnUi
 import com.homelab.voiceassistant.voice.AssistantInteractionService
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
  * Reads the text of the app on the screen. Android gives it to the default assistant on request, without
- * accessibility access and without a picture. Apps that forbid screenshots, like most banking apps, give nothing.
- * Nothing is asked for or kept outside a request.
+ * accessibility access. Many apps share little of it, so the assistant also gets a picture, which [PictureReader]
+ * reads on the phone and which is then thrown away. Apps that forbid screenshots, like most banking apps, give
+ * neither. Nothing is asked for or kept outside a request.
  */
 internal object ScreenReader {
     private const val TAG = "ScreenReader"
     private const val KEY_LOOK = "look"
-    private const val TIMEOUT_MS = 5_000L
+    private const val TEXT_TIMEOUT_MS = 5_000L
+    private const val PICTURE_TIMEOUT_MS = 1_500L
     private const val SHORT_PAGE = 300
 
-    class Screen(val app: String, val page: String?, val text: String, val more: String) {
+    /** [fromPicture]: the text was read from a picture, so a letter may be wrong. */
+    class Screen(val app: String, val page: String?, val text: String, val more: String, val fromPicture: Boolean = false, private val shared: String = text) {
         /** Firefox gives a page's address but not its text, only that of its own buttons. */
-        val pageMissing get() = page != null && text.length + more.length < SHORT_PAGE
+        val pageMissing get() = page != null && shared.length + more.length < SHORT_PAGE
+        fun readAs(picture: String) = Screen(app, page, picture, more, true, shared)
     }
 
     /** One request. Android answers once for each app on the screen; there are two in split screen. */
     private class Look {
         val screens = ArrayList<Screen>()
-        val done = CountDownLatch(1)
+        val texts = CountDownLatch(1)
+        val pictures = CountDownLatch(1)
+        @Volatile var picture: Bitmap? = null
         @Volatile var refused = false
         @Volatile var ourselves = false
     }
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var look: Look? = null
+    @Volatile private var session: VoiceInteractionSession? = null
 
     /** BLOCKS the calling thread. The screens, or why they can't be read. */
     @Synchronized
-    fun read(): Pair<List<Screen>?, String?> {
+    fun read(context: Context): Pair<List<Screen>?, String?> {
         val assistant = AssistantInteractionService.current
             ?: return null to "Android hasn't started the assistant; the user has to restart the phone"
         val now = Look()
         look = now
-        main.post {
-            runCatching { assistant.showSession(Bundle().apply { putBoolean(KEY_LOOK, true) }, VoiceInteractionSession.SHOW_WITH_ASSIST) }
-                .onFailure { Log.w(TAG, "couldn't ask for the screen: ${it.message}"); now.done.countDown() }
+        val answered = TurnUi.withoutOrb {
+            main.post {
+                val what = VoiceInteractionSession.SHOW_WITH_ASSIST or VoiceInteractionSession.SHOW_WITH_SCREENSHOT
+                runCatching { assistant.showSession(Bundle().apply { putBoolean(KEY_LOOK, true) }, what) }
+                    .onFailure { Log.w(TAG, "couldn't ask for the screen: ${it.message}"); now.texts.countDown(); now.pictures.countDown() }
+            }
+            now.texts.await(TEXT_TIMEOUT_MS, TimeUnit.MILLISECONDS).also { now.pictures.await(PICTURE_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
         }
-        val answered = now.done.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)
         look = null
-        val screens = synchronized(now.screens) { now.screens.toList() }
+        main.post { session?.hide(); session = null }
+        val shared = synchronized(now.screens) { now.screens.toList() }
+        val picture = now.picture
+        // Our own settings hold keys, so a picture with them in it isn't read.
+        val seen = if (picture == null || now.refused || now.ourselves || shared.isEmpty()) "" else readPicture(context, picture)
+        picture?.recycle()
+        val screens = when {
+            !TextFinder.saysMore(seen, shared.joinToString("\n") { it.text }) -> shared
+            shared.size == 1 -> listOf(shared.single().readAs(seen))
+            else -> shared + Screen("Everything on the screen", null, seen, "", true)
+        }
         return when {
             screens.any { it.text.isNotEmpty() || it.page != null } -> screens to null
             now.refused -> null to "Android didn't share the screen. The user can check Settings > Apps > Default apps > Digital assistant app > Use text from screen"
-            screens.isNotEmpty() -> null to "${screens.first().app} is open, but it has no readable text: it may hide it for safety, or show only pictures"
+            screens.isNotEmpty() -> null to "${screens.first().app} is open, but no text could be read: it may forbid screenshots, or show only pictures"
             now.ourselves -> null to "only the enCadence app itself is on the screen"
             else -> null to if (answered) "nothing readable is on the screen" else "the phone didn't say what's on the screen in time"
         }
     }
 
+    private fun readPicture(context: Context, picture: Bitmap): String = runCatching {
+        val bars = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+        val text = ScreenText(picture.width, picture.height)
+        PictureReader(context).read(picture, bars.top, picture.height - bars.bottom).forEach { text.add(it, null) }
+        text.visible
+    }.onFailure { Log.w(TAG, "couldn't read the picture: ${it.message}") }.getOrDefault("")
+
     /** Whether a session was opened to look at the screen, not to start a conversation. */
     fun isLook(args: Bundle?) = args?.getBoolean(KEY_LOOK) == true
 
-    /** Android's answer for one app. Returns whether it was the last one. */
-    fun onScreen(context: Context, state: VoiceInteractionSession.AssistState): Boolean {
-        val now = look ?: return true
+    /** The session that will bring the answers. It stays open until they are in. */
+    fun onOpened(opened: VoiceInteractionSession) { if (look == null) opened.hide() else session = opened }
+
+    /** Android's picture of the screen, or none if the user or an app doesn't allow it. */
+    fun onPicture(picture: Bitmap?) {
+        val now = look ?: return
+        now.picture = picture
+        now.pictures.countDown()
+    }
+
+    /** Android's answer for one app. */
+    fun onScreen(context: Context, state: VoiceInteractionSession.AssistState) {
+        val now = look ?: return
         val structure = state.assistStructure
         if (structure == null) {
             now.refused = true
@@ -83,9 +125,7 @@ internal object ScreenReader {
             // The app in use comes first.
             if (screen != null) synchronized(now.screens) { if (state.isFocused) now.screens.add(0, screen) else now.screens.add(screen) }
         }
-        val last = state.index >= state.count - 1
-        if (last) now.done.countDown()
-        return last
+        if (state.index >= state.count - 1) now.texts.countDown()
     }
 
     private fun screen(context: Context, structure: AssistStructure, url: String?): Screen {

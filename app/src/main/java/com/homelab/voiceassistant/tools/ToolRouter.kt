@@ -479,7 +479,7 @@ class ToolRouter(private val appContext: Context) {
         if (TurnUi.isLocked(appContext)) return err("the phone is locked; ask the user to unlock it")
         if (!TurnUi.active) return err("the screen can only be read during a conversation on the phone")
         if (!TurnUi.reveal()) return err("the assistant couldn't get out of the way; it needs Display over other apps")
-        val (screens, problem) = ScreenReader.read()
+        val (screens, problem) = ScreenReader.read(appContext)
         if (screens == null) return err(problem!!)
         return buildJsonObject {
             put("ok", true)
@@ -490,6 +490,7 @@ class ToolRouter(private val appContext: Context) {
                         put("app", s.app)
                         s.page?.let { put("address", it) }
                         put("text", s.text)
+                        if (s.fromPicture) put("read_from_picture", true)
                         if (s.pageMissing) put("page_not_shared", true)
                         if (s.more.isNotEmpty()) put("further_on_the_page", s.more)
                     }

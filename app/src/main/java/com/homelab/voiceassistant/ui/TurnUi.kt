@@ -188,6 +188,13 @@ object TurnUi {
         return false
     }
 
+    /** Run [look] with the orb and its bubble out of the picture for a moment. Not on the main thread. */
+    fun <T> withoutOrb(look: () -> T): T {
+        main.post { orb.setSeen(false) }
+        Thread.sleep(REVEAL_STEP_MS)
+        try { return look() } finally { main.post { orb.setSeen(true) } }
+    }
+
     fun expand() { touch(); TurnActivity.show(app) }
 
     fun touch() { lastInteractionMs = SystemClock.elapsedRealtime() }

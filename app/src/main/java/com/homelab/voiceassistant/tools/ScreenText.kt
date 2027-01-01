@@ -32,7 +32,7 @@ internal class ScreenText(private val width: Int, private val height: Int) {
     val more: String get() = join(further)
 
     private fun join(lines: List<String>): String {
-        val text = lines.joinToString("\n") { if (isCode(it) || Requests.hasSignInCode(it)) HIDDEN else it }
+        val text = lines.joinToString("\n", transform = ::conceal)
         return if (text.length <= MAX_TEXT) text else text.take(MAX_TEXT).trimEnd() + "…"
     }
 
@@ -42,7 +42,7 @@ internal class ScreenText(private val width: Int, private val height: Int) {
         private val SPACES = Regex("""\s+""")
         /** As authenticator apps show them: six or eight digits with nothing else on the line. */
         private val CODE = Regex("""\d{3}[ -]?\d{3}|\d{4}[ -]?\d{4}""")
-        private fun isCode(line: String) = CODE.matches(line)
+        fun conceal(line: String) = if (CODE.matches(line) || Requests.hasSignInCode(line)) HIDDEN else line
 
         /** A page's address without what follows the path, as that can hold keys and searches. */
         fun address(url: String): String? = runCatching { java.net.URI(url) }.getOrNull()
