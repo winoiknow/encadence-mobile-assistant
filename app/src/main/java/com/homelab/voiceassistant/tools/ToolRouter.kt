@@ -490,6 +490,7 @@ class ToolRouter(private val appContext: Context) {
                         put("app", s.app)
                         s.page?.let { put("address", it) }
                         put("text", s.text)
+                        if (s.pageMissing) put("page_not_shared", true)
                         if (s.more.isNotEmpty()) put("further_on_the_page", s.more)
                     }
                 }

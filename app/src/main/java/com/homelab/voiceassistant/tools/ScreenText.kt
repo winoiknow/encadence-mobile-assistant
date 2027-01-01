@@ -47,6 +47,6 @@ internal class ScreenText(private val width: Int, private val height: Int) {
         /** A page's address without what follows the path, as that can hold keys and searches. */
         fun address(url: String): String? = runCatching { java.net.URI(url) }.getOrNull()
             ?.takeIf { it.scheme?.lowercase() in setOf("http", "https") && !it.host.isNullOrEmpty() }
-            ?.let { it.host + it.path.orEmpty().trimEnd('/') }
+            ?.let { it.host + (if (it.port > 0) ":${it.port}" else "") + it.path.orEmpty().trimEnd('/') }
     }
 }

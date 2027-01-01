@@ -47,6 +47,7 @@ class ScreenTextTest {
     @Test fun addressesLoseTheirParameters() {
         assertEquals("example.org/bread", ScreenText.address("https://example.org/bread/?key=secret#part"))
         assertEquals("example.org", ScreenText.address("https://user:pw@example.org/"))
+        assertEquals("example.org:8080/a", ScreenText.address("http://example.org:8080/a"))
         assertEquals(null, ScreenText.address("file:///sdcard/a"))
         assertEquals(null, ScreenText.address("not a url"))
     }

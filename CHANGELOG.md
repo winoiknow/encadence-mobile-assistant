@@ -16,7 +16,8 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
   Android's own setting for showing notifications on the lock screen.
 - "What does this say?" The assistant can read the text of the app you're looking at, once you turn on **Read the screen
   when asked** in the setup checklist. It shrinks to its orb, asks Android for the text once, and never takes a picture.
-  It doesn't work while the phone is locked, and apps that forbid screenshots stay hidden from it.
+  It doesn't work while the phone is locked, and apps that forbid screenshots stay hidden from it. Firefox shares only a
+  page's address, so there the assistant opens the page itself, if it's public.
 
 ---
 

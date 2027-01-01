@@ -173,6 +173,8 @@ when the notification is gone or is about another conversation.
 Reads the text of the app in use, or of both apps in split screen. Android provides it to the default assistant, so this
 needs no accessibility access. `text` is what can be seen and `further_on_the_page` is what scrolling would show; each
 holds up to 4,000 characters. `address` has no search terms or other parameters.
+`page_not_shared` is true when a browser gave little or nothing besides the address, as Firefox does. The agent can then
+open the address itself, which works for public pages.
 
 The user must turn it on in the app. It works only during a conversation with the phone unlocked. The assistant shrinks to
 its orb first. Pictures are never read, password fields are skipped, and lines that look like sign-in codes are hidden. Apps

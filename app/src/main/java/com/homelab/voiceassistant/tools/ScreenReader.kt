@@ -25,8 +25,12 @@ internal object ScreenReader {
     private const val TAG = "ScreenReader"
     private const val KEY_LOOK = "look"
     private const val TIMEOUT_MS = 5_000L
+    private const val SHORT_PAGE = 300
 
-    class Screen(val app: String, val page: String?, val text: String, val more: String)
+    class Screen(val app: String, val page: String?, val text: String, val more: String) {
+        /** Firefox gives a page's address but not its text, only that of its own buttons. */
+        val pageMissing get() = page != null && text.length + more.length < SHORT_PAGE
+    }
 
     /** One request. Android answers once for each app on the screen; there are two in split screen. */
     private class Look {
@@ -54,7 +58,7 @@ internal object ScreenReader {
         look = null
         val screens = synchronized(now.screens) { now.screens.toList() }
         return when {
-            screens.any { it.text.isNotEmpty() } -> screens to null
+            screens.any { it.text.isNotEmpty() || it.page != null } -> screens to null
             now.refused -> null to "Android didn't share the screen. The user can check Settings > Apps > Default apps > Digital assistant app > Use text from screen"
             screens.isNotEmpty() -> null to "${screens.first().app} is open, but it has no readable text: it may hide it for safety, or show only pictures"
             now.ourselves -> null to "only the enCadence app itself is on the screen"
