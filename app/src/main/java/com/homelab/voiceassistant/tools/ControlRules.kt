@@ -10,6 +10,9 @@ internal object ControlRules {
     /** Whether tapping something called [label] could send, buy, delete or agree to something. Without a name there's no telling. */
     fun needsYes(label: String): Boolean = label.none { it.isLetterOrDigit() } || (FINAL.containsMatchIn(label) && !EMPTIES_FIELD.matches(label.trim()))
 
+    /** Whether [label] is a button that sends a message. For that a spoken yes will do. */
+    fun sendsMessage(label: String): Boolean = SENDS.matches(words(label))
+
     /**
      * Which of [labels] is meant by [said]: every one that fits equally well. Unlike app names these are read from
      * the screen, so there's no guessing at the spelling. What [named] adds to a name may be left in.
@@ -44,6 +47,7 @@ internal object ControlRules {
             """robinhood|schwab|fidelity|vanguard|chase|citi|usaa|wells fargo|capital one|navy federal|american express|""" +
             """password\w*|\w*pass(wd)?|keepass\w*|bitwarden|vaultwarden|1password|vault|\w*auth\w*|aegis|otp|2fa|yubi\w*)\b""",
     )
+    private val SENDS = Regex("""(sms |mms |text )?send( now| message| sms| mms| text| email| mail| reply)?""")
     private val PRIVATE_PARTS = listOf("bank", "wallet", "password", "keepass", "bitwarden", "authenticator", "twofactor", "aegis", "otp.")
     private val FINAL = Regex(
         """(?i)\b(send|post|publish|submit|pay|buy|purchase|order|check ?out|subscribe|unsubscribe|donate|transfer|withdraw|bid|book|reserve|""" +

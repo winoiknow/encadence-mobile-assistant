@@ -31,6 +31,7 @@ import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.location.DeviceLocation
 import com.homelab.voiceassistant.tools.MessageGuard
+import com.homelab.voiceassistant.tools.SpokenYes
 import com.homelab.voiceassistant.tools.ToolRouter
 import com.homelab.voiceassistant.tools.ToolsLink
 import com.homelab.voiceassistant.tools.WebhookEndpoint
@@ -402,6 +403,7 @@ object ConversationController {
                 touch()
                 Log.i(TAG, "user transcript: \"$text\"")
                 MessageGuard.shared.heard(text)
+                SpokenYes.shared.heard(text)
                 // Spoken closer ("goodbye") ends the turn at once and recycles the socket, instead
                 // of leaving the mic hot for the follow-up window where background noise can loop.
                 if (isCloserPhrase(text)) {
@@ -413,10 +415,14 @@ object ConversationController {
                 maybeDeterministicAction(context, text)
             }
 
-            override fun onAssistantTranscript(text: String, done: Boolean) = TurnUi.assistantSaid(text, done).let {}
+            override fun onAssistantTranscript(text: String, done: Boolean) {
+                if (done) SpokenYes.shared.assistantSaid(text)
+                TurnUi.assistantSaid(text, done)
+            }
 
             override fun onSpeechStarted() {
                 pl.flush()        // barge-in
+                SpokenYes.shared.speechStarted()
                 heardUser = true
                 followupGen++     // user is speaking again — cancel any pending follow-up close
                 gating = false    // stream this utterance cleanly (server VAD owns endpointing)
@@ -471,6 +477,7 @@ object ConversationController {
                     speaking = false
                     uiListening()
                     val replyEndedAt = SystemClock.elapsedRealtime()
+                    SpokenYes.shared.replyPlayed()
                     // Close once the user has been silent for the window. With VAD, a live follow-up
                     // keeps pushing lastSpeechAtMs out while noise (which VAD ignores) doesn't. Without
                     // it this is a blind timer. Re-read each tick: shrinking to the orb lengthens it.
@@ -536,6 +543,7 @@ object ConversationController {
         gating = false
         gatePreRoll.clear(); gatePreRollBytes = 0
         sessionCode = null
+        SpokenYes.shared.forget()
         runCatching { ToolsLink.channel?.endConversation() }
         // VAD session is reused across turns (reset, not closed); just clear its streaming state.
         runCatching { vad?.reset() }
@@ -559,6 +567,7 @@ object ConversationController {
         heardUser = true
         followupGen++ // cancel any pending follow-up close
         MessageGuard.shared.heard(message)
+        SpokenYes.shared.typed(message)
         TurnUi.userTyped(message)
         typed.add(message)
         player?.flush() // like barge-in: stop talking at once

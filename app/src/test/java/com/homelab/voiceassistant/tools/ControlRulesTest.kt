@@ -48,6 +48,11 @@ class ControlRulesTest {
         assertEquals(emptyList<Int>(), ControlRules.find("(text field)", labels))
     }
 
+    @Test fun `a spoken yes is only for sending a message`() {
+        listOf("Send", "Send message", "SMS Send", "SEND SMS", "Send now").forEach { assertTrue(it, ControlRules.sendsMessage(it)) }
+        listOf("Send money", "Send $20", "Send and delete", "Delete", "Place order", "Call", "Send invitation to all", "").forEach { assertFalse(it, ControlRules.sendsMessage(it)) }
+    }
+
     @Test fun `emptying a search field isn't deleting`() {
         listOf("Clear search field", "Clear text", "clear the search box", "Clear query").forEach { assertFalse(it, ControlRules.needsYes(it)) }
         listOf("Clear", "Clear all", "Clear search history", "Clear text messages", "Clear search", "Delete text").forEach { assertTrue(it, ControlRules.needsYes(it)) }

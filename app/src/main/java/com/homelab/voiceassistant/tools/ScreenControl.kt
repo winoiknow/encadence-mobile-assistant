@@ -60,6 +60,9 @@ class ScreenControl : AccessibilityService() {
     /** A refusal, in words for the assistant. */
     private class Refused(message: String) : Exception(message)
 
+    /** Nothing was sent yet: the assistant has to read the message aloud and get a yes. */
+    private class AskAloud(val text: String, val top: List<String>) : Exception()
+
     /** BLOCKS the calling thread, for as long as the user is asked something. */
     @Synchronized
     private fun run(args: JsonObject): JsonObject = try {
@@ -82,6 +85,15 @@ class ScreenControl : AccessibilityService() {
         }
     } catch (e: Refused) {
         buildJsonObject { put("ok", false); put("error", e.message) }
+    } catch (e: AskAloud) {
+        buildJsonObject {
+            put("ok", false)
+            put("needs_spoken_yes", true)
+            put("message", e.text)
+            putJsonArray("top_of_screen") { e.top.forEach { add(it) } }
+            put("error", "Not sent yet. Say who it goes to, read the message word for word, ask whether to send it, and end your reply there. " +
+                "If the user says yes, tap the same button again. If they say anything else or nothing, don't.")
+        }
     }
 
     /** The phone is in use, in a conversation, and the assistant is out of the way. */
@@ -173,11 +185,26 @@ class ScreenControl : AccessibilityService() {
     /** Ask the user first if this could send, buy or delete something. */
     private fun agree(front: Front, label: String) {
         if (!ControlRules.needsYes(label)) return
+        if (ControlRules.sendsMessage(label) && agreedAloud(front)) return
         val what = if (label.isEmpty()) "a button without a name" else "“${ControlRules.shorten(label)}”"
         if (!TurnUi.ask("Tap $what?", "in ${front.app}", "Yes, tap it", ASK_MS)) throw Refused("the user didn't agree to tapping $what. Don't try again unless they ask")
         val now = front()
         if (now.packageName != front.packageName || (label.isNotEmpty() && now.pieces.none { it.label == label }))
             throw Refused("the screen changed meanwhile, so nothing was tapped")
+    }
+
+    /** False if it's better to ask on the screen: there's no text to read, or too much. */
+    private fun agreedAloud(front: Front): Boolean {
+        val message = front.pieces.filter { it.field && !it.node.isPassword && !it.node.isShowingHintText }
+            .mapNotNull { it.node.text?.toString()?.trim()?.takeIf(String::isNotEmpty) }.joinToString("\n")
+        if (message.none(Char::isLetterOrDigit) || message.length > MAX_ALOUD) return false
+        // Who it goes to is usually at the top.
+        val top = front.pieces.filter { !it.field && it.place.bottom < front.place.top + front.place.height() / 7 }
+            .map { ControlRules.shorten(it.label) }.filter { it.any(Char::isLetterOrDigit) }.distinct().take(MAX_TOP)
+        val what = listOf(front.packageName, top, message).joinToString("\n")
+        if (SpokenYes.shared.take(what)) return true
+        SpokenYes.shared.ask(what, message)
+        throw AskAloud(message, top)
     }
 
     private fun touch(x: Float, y: Float, hold: Boolean) = gesture(Path().apply { moveTo(x, y) }, if (hold) HOLD_MS else TAP_MS)
@@ -304,6 +331,8 @@ class ScreenControl : AccessibilityService() {
         private const val MAX_LABEL = 160
         private const val MAX_NAMES = 40
         private const val MAX_CHOICES = 8
+        private const val MAX_TOP = 6
+        private const val MAX_ALOUD = 600
         private const val TAP_MS = 60L
         private const val HOLD_MS = 800L
         private const val SWIPE_MS = 400L

@@ -14,10 +14,11 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
   allow them.
 - What notifications say is read only when you ask. Sign-in codes are left out, and while the phone is locked it follows
   Android's own setting for showing notifications on the lock screen.
-- **Control apps**: the assistant can go back or home, scroll, tap and type in apps you choose, such as adding a contact. It is
+- **Control apps (experimental, use at your own risk)**: the assistant can go back or home, scroll, tap and type in apps you choose, such as adding a contact. It is
   off until you allow it in Android's accessibility settings, and no app is chosen at first. It never works in Settings,
   while the phone is locked or outside a conversation. Apps that look like banking, payment, password or sign-in code apps
-  can't be chosen. Before it taps anything that could send, buy or delete, it asks you on the screen.
+  can't be chosen. Before it taps anything that could buy or delete, it asks you on the screen. Before it sends a message
+  it reads it aloud and waits for your spoken yes; say nothing for 3 seconds and it isn't sent.
 - "What does this say?" The assistant can read the text of the app you're looking at, once you turn on **Read the screen
   when asked** in the setup checklist. It shrinks to its orb and asks Android for the text once.
   It doesn't work while the phone is locked, and apps that forbid screenshots stay hidden from it. Many apps
