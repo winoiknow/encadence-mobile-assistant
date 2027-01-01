@@ -2,7 +2,7 @@ package com.homelab.voiceassistant.tools
 
 /**
  * Stops the agent texting people things the user never said. Told only "text Mom", a model sometimes
- * writes a message itself, whatever its instructions say. So a text must share words with what the user
+ * writes a message itself, whatever its instructions say. So a text, or an answer to one, must share words with what the user
  * said in this conversation. If it doesn't, it is refused once, and accepted after the user has spoken
  * again: by then the agent has asked for the message, or read out its own.
  */
@@ -55,7 +55,7 @@ class MessageGuard(private val clock: () -> Long = { System.nanoTime() / 1_000_0
         val shared = MessageGuard()
 
         const val REFUSAL = "not sent: the user didn't say this. Ask them what the message should say, or read " +
-            "them this one and ask if it's right. Call send_sms again only after they answer."
+            "them this one and ask if it's right. Call this tool again only after they answer."
 
         private const val MIN_SHARED = 0.34
         private const val RECENT_MS = 120_000L
@@ -68,7 +68,7 @@ class MessageGuard(private val clock: () -> Long = { System.nanoTime() / 1_000_0
                 "i i'm i'll i'd i've me my you you're your he he's him his she she's her we we're us our they " +
                 "they're them their it it's its this that that's there here have has had will would can could " +
                 "should just not no hi hey hello please thanks thank want need like let let's get got give " +
-                "text texts message messages send sending sent tell say saying sms skylar"
+                "text texts message messages send sending sent tell say saying sms reply replying answer respond skylar"
             ).split(" ").toSet()
     }
 }

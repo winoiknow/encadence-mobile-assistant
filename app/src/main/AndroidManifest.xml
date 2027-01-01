@@ -36,6 +36,11 @@
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- Alarms and timers are handed to the clock app. Calendar access is optional and asked for in the app. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+
     <!-- Phase 5 (UI): floating turn-status overlay (waveform) shown over any app during a turn.
          "Display over other apps" — granted by the user in Settings (Phase 6 onboarding). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -44,8 +49,18 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
-    <!-- Package visibility (Android 11+) for navigation intents -->
+    <!-- Package visibility (Android 11+): maps, the clock, and the apps the user can open -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
@@ -133,6 +148,17 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Lets the user's own assistant server run device actions, by local webhook or a kept-open connection" />
+        </service>
+
+        <!-- Reads and answers notifications when asked. Off until the user allows it in Android's settings. -->
+        <service
+            android:name=".tools.NotificationAccess"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <!-- Phase 5: restore services after reboot (mic FGS is restored via the assistant

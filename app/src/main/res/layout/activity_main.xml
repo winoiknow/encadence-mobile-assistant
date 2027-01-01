@@ -117,6 +117,34 @@
                 android:layout_height="wrap_content" android:text="@string/btn_grant" />
         </LinearLayout>
 
+        <!-- Calendar (optional) -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_calendar_title" android:textStyle="bold" />
+                <TextView android:id="@+id/calendarStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/calendarGrant" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <!-- Notification access (optional) -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_notif_access_title" android:textStyle="bold" />
+                <TextView android:id="@+id/notifAccessStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/notifAccessGrant" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
         <View android:layout_width="match_parent" android:layout_height="1dp"
             android:background="?android:attr/listDivider" android:layout_marginTop="20dp" />
 

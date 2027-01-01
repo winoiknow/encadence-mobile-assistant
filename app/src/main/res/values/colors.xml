@@ -2,4 +2,5 @@
 <resources>
     <color name="status_done">#177A45</color>
     <color name="status_to_do">#8A5A00</color>
+    <color name="status_optional">#5A6472</color>
 </resources>

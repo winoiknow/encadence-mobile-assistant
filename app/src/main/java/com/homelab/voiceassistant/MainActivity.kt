@@ -38,6 +38,7 @@ import com.homelab.voiceassistant.config.ToolsServerConfig
 import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.tools.DeviceChannel
+import com.homelab.voiceassistant.tools.NotificationAccess
 import com.homelab.voiceassistant.tools.Pairing
 import com.homelab.voiceassistant.tools.Setup
 import com.homelab.voiceassistant.tools.ToolsLink
@@ -535,6 +536,13 @@ class MainActivity : AppCompatActivity() {
                 else startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
         }
+        findViewById<Button>(R.id.calendarGrant).setOnClickListener { requestPerms.launch(CALENDAR_PERMS) }
+        findViewById<Button>(R.id.notifAccessGrant).setOnClickListener {
+            val ours = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NotificationAccess.component(this).flattenToString())
+            runCatching { startActivity(ours) }
+                .onFailure { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        }
         refreshSetup()
     }
 
@@ -569,13 +577,15 @@ class MainActivity : AppCompatActivity() {
         bindRow(R.id.setupToolsStatus, R.id.setupToolsBtn, TOOL_PERMS.all { granted(it) })
         bindRow(R.id.overlayStatus, R.id.overlayGrant, Settings.canDrawOverlays(this))
         bindRow(R.id.batteryStatus, R.id.batteryGrant, isIgnoringBatteryOptimizations())
+        bindRow(R.id.calendarStatus, R.id.calendarGrant, CALENDAR_PERMS.all { granted(it) }, R.string.calendar_optional)
+        bindRow(R.id.notifAccessStatus, R.id.notifAccessGrant, NotificationAccess.allowed(this), R.string.notif_access_optional)
     }
 
-    /** Set a checklist row's status text + button enablement from a granted flag. */
-    private fun bindRow(statusId: Int, buttonId: Int, ok: Boolean) {
+    /** Set a checklist row's status text + button enablement from a granted flag. [optional] says what it's for, if it isn't required. */
+    private fun bindRow(statusId: Int, buttonId: Int, ok: Boolean, optional: Int? = null) {
         findViewById<TextView>(statusId).apply {
-            text = getString(if (ok) R.string.status_granted else R.string.status_missing)
-            setDone(ok)
+            text = getString(if (ok) R.string.status_granted else optional ?: R.string.status_missing)
+            if (ok || optional == null) setDone(ok) else setTextColor(ContextCompat.getColor(context, R.color.status_optional))
         }
         findViewById<Button>(buttonId).isEnabled = !ok
     }
@@ -741,6 +751,7 @@ class MainActivity : AppCompatActivity() {
             Manifest.permission.CALL_PHONE,
             Manifest.permission.SEND_SMS,
         )
+        val CALENDAR_PERMS = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
         // Requested when the user opts into location sharing (FINE; OS may downgrade to coarse).
         val LOCATION_PERMS = arrayOf(
             Manifest.permission.ACCESS_FINE_LOCATION,

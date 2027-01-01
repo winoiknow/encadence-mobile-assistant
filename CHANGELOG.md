@@ -6,6 +6,15 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- New phone actions: open an app by name, set alarms and timers, change the volume, switch the flashlight, read the
+  calendar and add events, read notifications, and answer messages from them. They need an updated tools server.
+- Two optional rows in the setup checklist: **Calendar**, and **Read and answer notifications**. Both are off until you
+  allow them.
+- What notifications say is read only when you ask. Sign-in codes are left out, and while the phone is locked it follows
+  Android's own setting for showing notifications on the lock screen.
+
 ---
 
 ## [0.12.2] — 2026-12-31
