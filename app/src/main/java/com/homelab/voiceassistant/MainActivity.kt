@@ -543,6 +543,10 @@ class MainActivity : AppCompatActivity() {
             runCatching { startActivity(ours) }
                 .onFailure { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }
+        findViewById<Switch>(R.id.readScreen).apply {
+            isChecked = WebhookConfig(context).readScreen
+            setOnCheckedChangeListener { _, on -> WebhookConfig(context).readScreen = on }
+        }
         refreshSetup()
     }
 

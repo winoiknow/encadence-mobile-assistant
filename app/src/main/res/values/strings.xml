@@ -32,6 +32,8 @@
     <string name="setup_battery_title">Unrestricted battery</string>
     <string name="setup_calendar_title">Calendar</string>
     <string name="setup_notif_access_title">Read and answer notifications</string>
+    <string name="setup_screen_title">Read the screen when asked</string>
+    <string name="screen_optional">Optional. When you ask about what you\'re looking at, its text goes to your server. Never pictures, and never while the phone is locked.</string>
     <string name="calendar_optional">Optional. Lets the assistant read your calendar and add events.</string>
     <string name="notif_access_optional">Optional. What they say goes to your server when you ask for it. If Android calls it restricted: App info, ⋮, Allow restricted settings.</string>
     <string name="status_granted">Granted ✓</string>

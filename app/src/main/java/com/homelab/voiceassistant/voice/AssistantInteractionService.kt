@@ -20,6 +20,7 @@ class AssistantInteractionService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
         ready = true
+        current = this
         Log.i(TAG, "VoiceInteractionService ready (selected as Digital assistant)")
         // Permitted-starter context for the mic FGS (Android 14+). Start wake listening only if
         // the user has it enabled (the toggle lets them stop the CPU/battery cost entirely).
@@ -29,6 +30,7 @@ class AssistantInteractionService : VoiceInteractionService() {
 
     override fun onShutdown() {
         ready = false
+        current = null
         super.onShutdown()
     }
 
@@ -37,6 +39,10 @@ class AssistantInteractionService : VoiceInteractionService() {
 
         /** Whether Android has started us as the assistant. The setting alone doesn't say that. */
         @Volatile var ready = false
+            private set
+
+        /** Needed to ask Android what is on the screen. */
+        @Volatile internal var current: VoiceInteractionService? = null
             private set
     }
 }

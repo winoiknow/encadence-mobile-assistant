@@ -173,6 +173,21 @@ object TurnUi {
         TurnActivity.toBack()
     }
 
+    /**
+     * Get the full view out of the way, so that the app behind it is the one on the screen. BLOCKS the
+     * calling thread; false if it can't shrink or there's no turn.
+     */
+    fun reveal(): Boolean {
+        if (!active || (fullShown && !OrbOverlay.permitted(app))) return false
+        if (!fullShown) return true
+        main.post { shrink() }
+        repeat(REVEAL_TRIES) {
+            Thread.sleep(REVEAL_STEP_MS)
+            if (!fullShown) { Thread.sleep(REVEAL_STEP_MS * 3); return active } // the app behind needs a moment too
+        }
+        return false
+    }
+
     fun expand() { touch(); TurnActivity.show(app) }
 
     fun touch() { lastInteractionMs = SystemClock.elapsedRealtime() }
@@ -262,4 +277,6 @@ object TurnUi {
     private const val LEVEL_GAIN = 6f
     private const val SHOW_CHECK_MS = 600L
     private const val SHOW_RETRY_MS = 300L
+    private const val REVEAL_STEP_MS = 100L
+    private const val REVEAL_TRIES = 20
 }

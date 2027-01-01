@@ -38,6 +38,11 @@ class WebhookConfig(context: Context) {
         get() = prefs.getBoolean(KEY_DETERMINISTIC, true)
         set(v) = prefs.edit().putBoolean(KEY_DETERMINISTIC, v).apply()
 
+    /** Whether the assistant may read the text on the screen when asked. Off until the user turns it on. */
+    var readScreen: Boolean
+        get() = prefs.getBoolean(KEY_READ_SCREEN, false)
+        set(v) = prefs.edit().putBoolean(KEY_READ_SCREEN, v).apply()
+
     /** Bearer token; generated and persisted on first read. */
     val token: String
         get() = prefs.getString(KEY_TOKEN, null) ?: generateToken().also {
@@ -62,5 +67,6 @@ class WebhookConfig(context: Context) {
         private const val KEY_TOKEN = "token"
         private const val KEY_CONFIRM_MS = "confirm_destructive_ms"
         private const val KEY_DETERMINISTIC = "deterministic_intents"
+        private const val KEY_READ_SCREEN = "read_screen"
     }
 }

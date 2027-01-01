@@ -42,6 +42,7 @@ It listens for its wake word on your phone, talks with the AI on your own server
 | "Turn the music down" or "Flashlight on" | Does that |
 | "What's on my calendar tomorrow?" | Reads it, and can add events too, if you allow it |
 | "Any new messages?" | Reads your notifications and can answer for you, if you allow it |
+| "Summarize this page" | Reads the text of the app you're looking at, if you allow it |
 
 It can answer everything else that the AI on your server can, such as questions, web searches, or controlling your home.
 
