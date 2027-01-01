@@ -179,7 +179,7 @@ object TurnUi {
      */
     fun reveal(): Boolean {
         if (!active || (fullShown && !OrbOverlay.permitted(app))) return false
-        if (!fullShown) return true
+        if (!fullShown) { deliberate = true; return true } // already an orb; from here on the assistant is working in an app
         main.post { shrink() }
         repeat(REVEAL_TRIES) {
             Thread.sleep(REVEAL_STEP_MS)

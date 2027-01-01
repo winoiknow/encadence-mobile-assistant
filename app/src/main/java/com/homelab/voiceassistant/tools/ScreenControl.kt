@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -95,17 +96,25 @@ class ScreenControl : AccessibilityService() {
 
     private fun front(): Front {
         clearCache() // what an app says about itself can be out of date
-        val apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        val all = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        // Suggestions to fill in a field are drawn by Android itself, on top of the app that is being used.
+        val apps = all.filterNot { w -> w.root?.packageName == ANDROID && Rect().also(w::getBoundsInScreen).height() < screen().height() / 2 }.ifEmpty { all }
         val window = apps.firstOrNull { it.isFocused } ?: apps.firstOrNull { it.isActive } ?: apps.firstOrNull()
         val root = window?.root ?: throw Refused("nothing that can be controlled is on the screen")
         val name = root.packageName?.toString().orEmpty()
         return Front(name, appName(this, name), root, Rect().also(window::getBoundsInScreen)).also { collect(it) }
     }
 
+    private fun screen() = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+
     private fun collect(front: Front) {
         var left = MAX_NODES
-        fun walk(node: AccessibilityNodeInfo, owner: Piece?) {
-            if (left-- <= 0 || !node.isVisibleToUser) return
+        fun walk(node: AccessibilityNodeInfo, owner: Piece?, hidden: Int) {
+            if (left-- <= 0) return
+            if (!node.isVisibleToUser) {
+                if (hidden < MAX_HIDDEN) node.children().forEach { walk(it, owner, hidden + 1) }
+                return
+            }
             val place = Rect().also(node::getBoundsInScreen)
             if (!place.intersect(front.place) || place.isEmpty) return
             val own = if (node.isPassword) "" else
@@ -120,10 +129,12 @@ class ScreenControl : AccessibilityService() {
             }
             if (own.isNotBlank()) piece?.words?.add(own)
             if (node.isEditable) node.hintText?.takeIf { it.toString() != own }?.let { piece?.words?.add(0, it.toString()) }
-            for (i in 0 until node.childCount) node.getChild(i)?.let { walk(it, if (button) piece else owner) }
+            node.children().forEach { walk(it, if (button) piece else owner, 0) }
         }
-        walk(front.root, null)
+        walk(front.root, null, 0)
     }
+
+    private fun AccessibilityNodeInfo.children() = (0 until childCount).mapNotNull { getChild(it) }
 
     private fun tap(front: Front, args: JsonObject) {
         val x = args.number("x"); val y = args.number("y")
@@ -138,7 +149,7 @@ class ScreenControl : AccessibilityService() {
             fits.size == 1 -> fits[0]
             number != null -> fits.getOrNull(number - 1) ?: throw Refused("there are only ${fits.size} of them")
             else -> throw Refused("${fits.size} things fit, from top to bottom: " +
-                fits.take(MAX_CHOICES).withIndex().joinToString("; ") { (i, p) -> "${i + 1}. ${shorten(p.label)}" } + ". Give its number too")
+                fits.take(MAX_CHOICES).withIndex().joinToString("; ") { (i, p) -> "${i + 1}. ${ControlRules.shorten(p.label)}" } + ". Give its number too")
         }
         if (!piece.field) agree(front, piece.label) // selecting a field called "Send a message" sends nothing
         val hold = args.text("hold") == "true"
@@ -148,7 +159,7 @@ class ScreenControl : AccessibilityService() {
 
     /** [x] and [y] run from 0 to 1000 across the whole screen. */
     private fun tapAt(front: Front, x: Float, y: Float, hold: Boolean) {
-        val screen = getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+        val screen = screen()
         val px = (screen.width() * x / 1000).coerceIn(0f, screen.width() - 1f); val py = (screen.height() * y / 1000).coerceIn(0f, screen.height() - 1f)
         // The keyboard and the system bars are in windows of their own.
         val top = windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && it.root?.packageName != packageName }
@@ -162,7 +173,7 @@ class ScreenControl : AccessibilityService() {
     /** Ask the user first if this could send, buy or delete something. */
     private fun agree(front: Front, label: String) {
         if (!ControlRules.needsYes(label)) return
-        val what = if (label.isEmpty()) "a button without a name" else "“${shorten(label)}”"
+        val what = if (label.isEmpty()) "a button without a name" else "“${ControlRules.shorten(label)}”"
         if (!TurnUi.ask("Tap $what?", "in ${front.app}", "Yes, tap it", ASK_MS)) throw Refused("the user didn't agree to tapping $what. Don't try again unless they ask")
         val now = front()
         if (now.packageName != front.packageName || (label.isNotEmpty() && now.pieces.none { it.label == label }))
@@ -189,12 +200,12 @@ class ScreenControl : AccessibilityService() {
     private fun scroll(front: Front, direction: String) {
         val to = SCROLLS[direction] ?: throw Refused("direction must be up, down, left or right")
         val lists = ArrayList<AccessibilityNodeInfo>()
-        fun walk(n: AccessibilityNodeInfo) {
-            if (!n.isVisibleToUser) return
-            if (n.isScrollable) lists.add(n)
-            for (i in 0 until n.childCount) n.getChild(i)?.let(::walk)
+        fun walk(n: AccessibilityNodeInfo, hidden: Int) {
+            val seen = n.isVisibleToUser
+            if (seen && n.isScrollable) lists.add(n)
+            if (seen || hidden < MAX_HIDDEN) n.children().forEach { walk(it, if (seen) 0 else hidden + 1) }
         }
-        walk(front.root)
+        walk(front.root, 0)
         fun size(n: AccessibilityNodeInfo) = Rect().also(n::getBoundsInScreen).let { it.width().toLong() * it.height() }
         var claimed = false
         for (list in lists.sortedByDescending(::size)) {
@@ -276,22 +287,21 @@ class ScreenControl : AccessibilityService() {
     }
 
     private fun names(front: Front) = front.buttons.filter { it.label.any(Char::isLetterOrDigit) }.map { p ->
-        val kind = when { p.field -> " (text field)"; p.node.isCheckable -> if (p.node.isChecked) " (on)" else " (off)"; else -> "" }
-        ScreenText.conceal(shorten(p.label)) + kind
+        ControlRules.named(ScreenText.conceal(p.label), p.field, p.node.isChecked.takeIf { p.node.isCheckable })
     }.distinct().take(MAX_NAMES)
 
     private fun seen(front: Front) = "It shows: " + names(front).joinToString("; ").ifEmpty { "nothing with a name" }
-
-    private fun shorten(s: String) = if (s.length <= MAX_SHOWN) s else s.take(MAX_SHOWN).trimEnd() + "…"
 
     private fun JsonObject.text(key: String) = this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
     private fun JsonObject.number(key: String) = text(key)?.toFloatOrNull()
 
     companion object {
         private const val TAG = "ScreenControl"
+        private const val ANDROID = "android"
         private const val MAX_NODES = 3000
+        /** In Compose apps the wrapper around a text field or web page can say it's hidden when what's in it isn't. */
+        private const val MAX_HIDDEN = 2
         private const val MAX_LABEL = 160
-        private const val MAX_SHOWN = 80
         private const val MAX_NAMES = 40
         private const val MAX_CHOICES = 8
         private const val TAP_MS = 60L

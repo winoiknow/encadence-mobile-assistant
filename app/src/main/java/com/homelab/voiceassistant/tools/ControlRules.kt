@@ -8,23 +8,34 @@ internal object ControlRules {
             PRIVATE_PARTS.any { it in packageName.lowercase() }
 
     /** Whether tapping something called [label] could send, buy, delete or agree to something. Without a name there's no telling. */
-    fun needsYes(label: String): Boolean = label.none { it.isLetterOrDigit() } || FINAL.containsMatchIn(label)
+    fun needsYes(label: String): Boolean = label.none { it.isLetterOrDigit() } || (FINAL.containsMatchIn(label) && !EMPTIES_FIELD.matches(label.trim()))
 
     /**
      * Which of [labels] is meant by [said]: every one that fits equally well. Unlike app names these are read from
-     * the screen, so there's no guessing at the spelling.
+     * the screen, so there's no guessing at the spelling. What [named] adds to a name may be left in.
      */
     fun find(said: String, labels: List<String>): List<Int> {
         val q = words(said)
         if (q.isEmpty()) return emptyList()
         fun pick(test: (String) -> Boolean) = labels.indices.filter { test(words(labels[it])) }
         return pick { it == q }
+            .ifEmpty { if (said.trimEnd().endsWith(CUT)) pick { it.startsWith(q) } else emptyList() }
             .ifEmpty { pick { it.startsWith("$q ") } }
             .ifEmpty { pick { " $q " in " $it " } }
+            .ifEmpty { said.replace(KIND, "").let { if (it != said) find(it, labels) else emptyList() } }
     }
+
+    /** What the assistant is told about something called [label]: its name, cut if it's long, and what it is. */
+    fun named(label: String, field: Boolean = false, on: Boolean? = null): String =
+        shorten(label) + when { field -> " (text field)"; on == true -> " (on)"; on == false -> " (off)"; else -> "" }
+
+    fun shorten(label: String) = if (label.length <= MAX_SHOWN) label else label.take(MAX_SHOWN).trimEnd() + CUT
 
     private fun words(s: String) = s.lowercase().split(NOT_WORD).filter { it.isNotEmpty() }.joinToString(" ")
 
+    private const val MAX_SHOWN = 80
+    private const val CUT = "…"
+    private val KIND = Regex("""\s*\((text field|on|off)\)\s*$""", RegexOption.IGNORE_CASE)
     private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
     private val SYSTEM = setOf("com.android.settings", "com.android.systemui", "com.homelab.voiceassistant")
     private val SYSTEM_PARTS = listOf(".permissioncontroller", ".packageinstaller")
@@ -39,4 +50,7 @@ internal object ControlRules {
             """delete|remove|erase|clear|discard|empty|trash|reset|uninstall|install|confirm|accept|agree|allow|approve|authorize|grant|""" +
             """call|dial|block|report|log ?out|sign ?out|spam)\b""",
     )
+
+    /** The cross in a search field. It takes back what was typed there, nothing more. */
+    private val EMPTIES_FIELD = Regex("""(?i)clear( the)?( search| query| text| input)?( field| box| bar| query| text| input)""")
 }

@@ -35,4 +35,21 @@ class ControlRulesTest {
         assertEquals(emptyList<Int>(), ControlRules.find("sav", labels))
         assertEquals(listOf(0, 2), ControlRules.find("Edit", listOf("Edit", "Share", "edit")))
     }
+
+    @Test fun `a name works the way the assistant was told it`() {
+        val long = "Sponsored Ovation Bistro and Bar, Winter Haven 4.7 stars (4,949) Restaurant with a wheelchair accessible entrance"
+        val labels = listOf("First name", "Mobile", "Home", long, "Airplane mode (off)", "Lights (on)", "Lights")
+        assertEquals(listOf(0), ControlRules.find(ControlRules.named("First name", field = true), labels))
+        assertEquals(listOf(1), ControlRules.find(ControlRules.named("Mobile", on = true), labels))
+        assertEquals(listOf(2), ControlRules.find(ControlRules.named("Home", on = false), labels))
+        assertEquals(listOf(3), ControlRules.find(ControlRules.named(long), labels))
+        assertEquals(listOf(4), ControlRules.find("Airplane mode (off)", labels))
+        assertEquals(listOf(5), ControlRules.find("Lights (on)", labels))
+        assertEquals(emptyList<Int>(), ControlRules.find("(text field)", labels))
+    }
+
+    @Test fun `emptying a search field isn't deleting`() {
+        listOf("Clear search field", "Clear text", "clear the search box", "Clear query").forEach { assertFalse(it, ControlRules.needsYes(it)) }
+        listOf("Clear", "Clear all", "Clear search history", "Clear text messages", "Clear search", "Delete text").forEach { assertTrue(it, ControlRules.needsYes(it)) }
+    }
 }
