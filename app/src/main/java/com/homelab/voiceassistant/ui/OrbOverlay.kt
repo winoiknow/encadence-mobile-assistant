@@ -11,12 +11,14 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.homelab.voiceassistant.realtime.ConversationController
+import com.homelab.voiceassistant.tools.ScreenControl
 import kotlin.math.hypot
 
 /**
@@ -26,6 +28,7 @@ import kotlin.math.hypot
  */
 internal class OrbOverlay {
     private var wm: WindowManager? = null
+    private var type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
     private var orb: OrbView? = null
     private var bubble: LinearLayout? = null
     private lateinit var orbParams: WindowManager.LayoutParams
@@ -33,19 +36,25 @@ internal class OrbOverlay {
     private lateinit var caption: TextView
     private lateinit var scroll: ScrollView
     private lateinit var buttons: View
+    private lateinit var go: TextView
 
     /** Add the orb; returns whether it is showing (needs "Display over other apps"). */
     fun show(context: Context): Boolean {
         if (orb != null) return true
         if (!permitted(context)) return false
-        val manager = context.getSystemService(WindowManager::class.java) ?: return false
+        // Some apps hide what others draw over them. Where the assistant may tap, the orb has to stay, to stop it with.
+        val control = ScreenControl.service
+        type = if (control != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        val manager = (control ?: context).getSystemService(WindowManager::class.java) ?: return false
+        // Android keeps an ordinary overlay above the navigation bar, but not this one.
+        val bar = if (control == null) 0 else manager.maximumWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
         val view = OrbView(context, ring = true).apply {
             setOnClickListener { TurnUi.expand() }
             setOnLongClickListener { ConversationController.endTurn(); true }
         }
         enableDrag(view)
         orbParams = params(context.dp(ORB_DP), context.dp(ORB_DP), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-            .apply { y = context.dp(24) }
+            .apply { y = context.dp(24) + bar }
         val b = buildBubble(context)
         bubbleParams = params(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         val added = runCatching {
@@ -72,12 +81,22 @@ internal class OrbOverlay {
 
     fun setSeen(seen: Boolean) { listOfNotNull(orb, bubble).forEach { it.alpha = if (seen) 1f else 0f } }
 
+    fun setTouchable(on: Boolean) {
+        for ((view, params) in listOf(orb to (if (orb != null) orbParams else null), bubble to (if (bubble != null) bubbleParams else null))) {
+            if (view == null || params == null) continue
+            val through = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            params.flags = if (on) params.flags and through.inv() else params.flags or through
+            runCatching { wm?.updateViewLayout(view, params) }
+        }
+    }
+
     fun render() {
         val o = orb ?: return
         val b = bubble ?: return
         o.contentDescription = "Assistant, ${TurnUi.mode.label.lowercase()}. Tap to expand, hold to end."
         val a = TurnUi.action
         buttons.visibility = if (a != null) View.VISIBLE else View.GONE
+        go.text = a?.yes ?: "Open now"
         val text = when {
             a != null -> "${a.title}\n${a.detail}" + (a.seconds?.let { "\nin $it s" } ?: "")
             else -> TurnUi.caption()
@@ -104,7 +123,8 @@ internal class OrbOverlay {
         buttons = LinearLayout(context).apply {
             setPadding(0, context.dp(10), 0, 0)
             addView(pillButton(context, "Cancel", 0xFF33405C.toInt(), Color.WHITE) { TurnUi.resolve(false) })
-            addView(pillButton(context, "Open now", 0xFF1760B8.toInt(), Color.WHITE) { TurnUi.resolve(true) },
+            go = pillButton(context, "Open now", 0xFF1760B8.toInt(), Color.WHITE) { TurnUi.resolve(true) }
+            addView(go,
                 LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = context.dp(8) })
         }
         return LinearLayout(context).apply {
@@ -158,7 +178,7 @@ internal class OrbOverlay {
     }
 
     private fun params(w: Int, h: Int, g: Int) = WindowManager.LayoutParams(
-        w, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        w, h, type,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
     ).apply { gravity = g }
 

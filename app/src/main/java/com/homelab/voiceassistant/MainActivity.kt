@@ -39,6 +39,7 @@ import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.tools.DeviceChannel
 import com.homelab.voiceassistant.tools.NotificationAccess
+import com.homelab.voiceassistant.tools.ScreenControl
 import com.homelab.voiceassistant.tools.Pairing
 import com.homelab.voiceassistant.tools.Setup
 import com.homelab.voiceassistant.tools.ToolsLink
@@ -543,6 +544,10 @@ class MainActivity : AppCompatActivity() {
             runCatching { startActivity(ours) }
                 .onFailure { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }
+        findViewById<Button>(R.id.controlGrant).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        findViewById<Button>(R.id.controlAppsChoose).setOnClickListener { chooseControlApps() }
         findViewById<Switch>(R.id.readScreen).apply {
             isChecked = WebhookConfig(context).readScreen
             setOnCheckedChangeListener { _, on -> WebhookConfig(context).readScreen = on }
@@ -583,6 +588,26 @@ class MainActivity : AppCompatActivity() {
         bindRow(R.id.batteryStatus, R.id.batteryGrant, isIgnoringBatteryOptimizations())
         bindRow(R.id.calendarStatus, R.id.calendarGrant, CALENDAR_PERMS.all { granted(it) }, R.string.calendar_optional)
         bindRow(R.id.notifAccessStatus, R.id.notifAccessGrant, NotificationAccess.allowed(this), R.string.notif_access_optional)
+        bindRow(R.id.controlStatus, R.id.controlGrant, ScreenControl.allowed(this), R.string.control_optional)
+        val chosen = WebhookConfig(this).controlApps
+        findViewById<TextView>(R.id.controlAppsStatus).apply {
+            text = ScreenControl.choices(context).filter { it.first in chosen }.joinToString(", ") { it.second }.ifEmpty { getString(R.string.control_apps_none) }
+            setTextColor(ContextCompat.getColor(context, R.color.status_optional))
+        }
+    }
+
+    private fun chooseControlApps() {
+        val apps = ScreenControl.choices(this)
+        val chosen = WebhookConfig(this).controlApps.toMutableSet()
+        AlertDialog.Builder(this).setTitle(R.string.control_apps_title)
+            .setMultiChoiceItems(apps.map { it.second }.toTypedArray(), BooleanArray(apps.size) { apps[it].first in chosen }) { _, i, on ->
+                if (on) chosen.add(apps[i].first) else chosen.remove(apps[i].first)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                WebhookConfig(this).controlApps = chosen intersect apps.map { it.first }.toSet()
+                refreshSetup()
+            }.show()
     }
 
     /** Set a checklist row's status text + button enablement from a granted flag. [optional] says what it's for, if it isn't required. */

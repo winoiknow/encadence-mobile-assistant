@@ -296,7 +296,8 @@ object ConversationController {
                 delay(WATCHDOG_TICK_MS)
                 if (!active || turnId != myTurn) break
                 val now = SystemClock.elapsedRealtime()
-                if (TurnUi.typing) lastActivityMs = maxOf(lastActivityMs, TurnUi.lastInteractionMs)
+                // Typing, and the assistant working in an app, are activity too.
+                if (TurnUi.typing || TurnUi.extended) lastActivityMs = maxOf(lastActivityMs, TurnUi.lastInteractionMs)
                 if (now - turnStart >= ABSOLUTE_MAX_MS) {
                     Log.i(TAG, "turn $myTurn hit absolute max — ending")
                     endTurn(); break

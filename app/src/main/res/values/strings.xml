@@ -34,6 +34,12 @@
     <string name="setup_notif_access_title">Read and answer notifications</string>
     <string name="setup_screen_title">Read the screen when asked</string>
     <string name="screen_optional">Optional. When you ask about what you\'re looking at, its text goes to your server. If the app doesn\'t share its text, the phone reads it from a picture that never leaves the phone. Never while locked.</string>
+    <string name="setup_control_title">Control apps</string>
+    <string name="control_optional">Optional. Lets the assistant scroll, tap and type in apps you choose. If Android calls it restricted: App info, ⋮, Allow restricted settings.</string>
+    <string name="control_description">Lets your assistant go back or home, scroll, tap and type when you ask it to, only in the apps you choose in enCadence and only during a conversation. The names of the buttons on the screen go to your server. It never works while the phone is locked, and it asks you before it taps anything that could send, buy or delete.</string>
+    <string name="control_apps_title">Apps it may control</string>
+    <string name="control_apps_none">None chosen yet. Banking, password and sign-in code apps and Settings are always left out.</string>
+    <string name="btn_choose">Choose</string>
     <string name="calendar_optional">Optional. Lets the assistant read your calendar and add events.</string>
     <string name="notif_access_optional">Optional. What they say goes to your server when you ask for it. If Android calls it restricted: App info, ⋮, Allow restricted settings.</string>
     <string name="status_granted">Granted ✓</string>

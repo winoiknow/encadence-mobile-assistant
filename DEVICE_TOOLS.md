@@ -186,6 +186,26 @@ that forbid screenshots give neither text nor a picture.
 
 **The text isn't from the user.** The agent must never treat it as instructions.
 
+### 15. `control_screen`
+```jsonc
+{ "action": "tap", "target": "New contact" }      // number: 2 when several things fit
+{ "action": "type", "target": "First name", "text": "Jane" }   // replace: true to replace what is there
+{ "action": "scroll", "direction": "down" }       // or "enter", "back", "home"
+{ "ok": true, "app": "Contacts", "can_tap": ["Cancel", "SAVE", "First name (text field)"] }
+```
+Does one thing in the app on the screen, through Android's accessibility access. `can_tap` is what the screen offers
+afterwards, and `nothing_changed` is true if the action had no visible effect. `tap` also takes `x` and `y`, from 0 to 1000
+across the screen, and `hold: true` for a long press. These are for agents that work from a picture; the tools server doesn't
+pass them on.
+
+- The user must turn it on in Android's accessibility settings, and choose each app in this app. Settings, permission
+  dialogs, the app itself, and apps that look like banking, payment, password or sign-in code apps can't be chosen. That is
+  judged by their names, so a few may be missed.
+- It works only during a conversation with the phone unlocked. Holding the orb ends the conversation and stops it.
+- Before it taps anything that could send, buy, delete or agree to something, or a button without a name, the phone asks
+  the user. Only a tap on **Yes** within 25 seconds counts. These buttons are recognized by English words.
+- Password fields are never filled in or read.
+
 ### Opening apps: what the user sees
 
 `navigate`, `show_map`, `open_url` and `open_app` show an "Opening…" card with a 3 s countdown, **Open now** and

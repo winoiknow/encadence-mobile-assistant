@@ -162,6 +162,33 @@
                 android:layout_marginStart="12dp" />
         </LinearLayout>
 
+        <!-- Controlling other apps (optional) -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_control_title" android:textStyle="bold" />
+                <TextView android:id="@+id/controlStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/controlGrant" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/control_apps_title" android:textStyle="bold" />
+                <TextView android:id="@+id/controlAppsStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/controlAppsChoose" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_choose" />
+        </LinearLayout>
+
         <View android:layout_width="match_parent" android:layout_height="1dp"
             android:background="?android:attr/listDivider" android:layout_marginTop="20dp" />
 

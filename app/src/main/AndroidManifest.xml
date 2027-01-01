@@ -165,6 +165,20 @@
             </intent-filter>
         </service>
 
+        <!-- Scrolls, taps and types in the apps the user chose. Off until the user allows it in Android's settings. -->
+        <service
+            android:name=".tools.ScreenControl"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/screen_control" />
+        </service>
+
         <!-- Phase 5: restore services after reboot (mic FGS is restored via the assistant
              role's onReady; this receiver restarts the specialUse webhook server). -->
         <receiver
