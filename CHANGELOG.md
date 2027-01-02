@@ -6,6 +6,30 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- New phone actions: open an app by name, set alarms and timers, change the volume, switch the flashlight, read the
+  calendar and add events, read notifications, and answer messages from them. They need an updated tools server.
+- Two optional rows in the setup checklist: **Calendar**, and **Read and answer notifications**. Both are off until you
+  allow them.
+- What notifications say is read only when you ask. Sign-in codes are left out, and while the phone is locked it follows
+  Android's own setting for showing notifications on the lock screen.
+- **Control apps (experimental, use at your own risk)**: the assistant can go back or home, scroll, tap and type in apps you choose, such as adding a contact. It is
+  off until you allow it in Android's accessibility settings, and no app is chosen at first. It never works in Settings,
+  while the phone is locked or outside a conversation. Apps that look like banking, payment, password or sign-in code apps
+  can't be chosen. Before it taps anything that could buy or delete, it asks you on the screen. Before it sends a message
+  it reads it aloud and waits for your spoken yes; say nothing for 3 seconds and it isn't sent: the text is taken out again and
+  the conversation ends.
+- **Autopilot (experimental, use at your own risk)**: say "on autopilot", and a small model on your own server does all the steps in an app you
+  chose, so the assistant only passes on what you want and gets the result. Pictures of that app go to your server while it
+  works, without notifications or other apps. Talk, or hold the orb, to stop it. Off by default; it needs a tools server with
+  that model.
+- "What does this say?" The assistant can read the text of the app you're looking at, once you turn on **Read the screen
+  when asked** in the setup checklist. It shrinks to its orb and asks Android for the text once.
+  It doesn't work while the phone is locked, and apps that forbid screenshots stay hidden from it. Many apps
+  share little or nothing, so the phone then reads the text from a picture of the screen. That happens on the phone, and
+  the picture never leaves it. For a page in Firefox the assistant can also open the address itself, if it's public.
+
 ---
 
 ## [0.12.2] — 2026-12-31

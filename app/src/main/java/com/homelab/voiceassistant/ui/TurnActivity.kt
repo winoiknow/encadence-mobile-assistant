@@ -122,7 +122,7 @@ class TurnActivity : Activity() {
             // The destination is personal too, so keep it off the lock screen.
             cardDetail.text = if (locked) "Unlock your phone to open it" else a.detail
             cardCount.text = a.seconds?.let { "in $it s" } ?: ""
-            cardOpen.text = if (a.seconds == null) "Unlock" else "Open now"
+            cardOpen.text = a.yes ?: if (a.seconds == null) "Unlock" else "Open now"
         }
         val o = TurnUi.opened
         reopen.visibility = if (o != null && a == null && !locked) View.VISIBLE else View.GONE
@@ -151,7 +151,7 @@ class TurnActivity : Activity() {
     }
 
     private fun onOpenTapped() {
-        if (TurnUi.action?.seconds != null) { TurnUi.resolve(true); return }
+        if (TurnUi.action?.run { seconds != null || yes != null } == true) { TurnUi.resolve(true); return }
         TurnUi.touch()
         getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() { TurnUi.resolve(true); update() }

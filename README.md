@@ -37,6 +37,12 @@ It listens for its wake word on your phone, talks with the AI on your own server
 | "Navigate to 123 Main St" | Opens directions in your maps app |
 | "Show me coffee shops nearby" | Shows them in your maps app |
 | "Open the GrapheneOS website" | Opens the page in your browser |
+| "Open Signal" | Opens the app |
+| "Wake me at 7" or "Ten-minute timer" | Sets it in the clock app |
+| "Turn the music down" or "Flashlight on" | Does that |
+| "What's on my calendar tomorrow?" | Reads it, and can add events too, if you allow it |
+| "Any new messages?" | Reads your notifications and can answer for you, if you allow it |
+| "Summarize this page" | Reads the text of the app you're looking at, if you allow it |
 
 It can answer everything else that the AI on your server can, such as questions, web searches, or controlling your home.
 

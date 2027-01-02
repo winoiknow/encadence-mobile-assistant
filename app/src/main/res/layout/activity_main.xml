@@ -117,6 +117,94 @@
                 android:layout_height="wrap_content" android:text="@string/btn_grant" />
         </LinearLayout>
 
+        <!-- Calendar (optional) -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_calendar_title" android:textStyle="bold" />
+                <TextView android:id="@+id/calendarStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/calendarGrant" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <!-- Notification access (optional) -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_notif_access_title" android:textStyle="bold" />
+                <TextView android:id="@+id/notifAccessStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/notifAccessGrant" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <!-- Reading the screen (optional) -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:labelFor="@+id/readScreen"
+                    android:text="@string/setup_screen_title" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/screen_optional" android:textSize="13sp"
+                    android:textColor="@color/status_optional" />
+            </LinearLayout>
+            <Switch android:id="@+id/readScreen" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:minWidth="48dp" android:minHeight="48dp"
+                android:layout_marginStart="12dp" />
+        </LinearLayout>
+
+        <!-- Controlling other apps (optional) -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/setup_control_title" android:textStyle="bold" />
+                <TextView android:id="@+id/controlStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/controlGrant" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_grant" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/control_apps_title" android:textStyle="bold" />
+                <TextView android:id="@+id/controlAppsStatus" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/controlAppsChoose" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/btn_choose" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:labelFor="@+id/sendPictures"
+                    android:text="@string/pictures_title" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/pictures_optional" android:textSize="13sp"
+                    android:textColor="@color/status_optional" />
+            </LinearLayout>
+            <Switch android:id="@+id/sendPictures" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:minWidth="48dp" android:minHeight="48dp"
+                android:layout_marginStart="12dp" />
+        </LinearLayout>
+
         <View android:layout_width="match_parent" android:layout_height="1dp"
             android:background="?android:attr/listDivider" android:layout_marginTop="20dp" />
 

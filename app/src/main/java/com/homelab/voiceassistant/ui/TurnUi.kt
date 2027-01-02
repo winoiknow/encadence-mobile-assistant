@@ -31,8 +31,8 @@ object TurnUi {
     /** One message. While [open], more reply text joins it; [settled] is the part already final. */
     class Line(val fromUser: Boolean, var text: String, var open: Boolean, var settled: String = "")
 
-    /** An app about to open: counting down, or (when [seconds] is null) waiting for an unlock. */
-    class Action(val title: String, val detail: String, var seconds: Int?, val onResult: (Boolean) -> Unit)
+    /** An app about to open: counting down, or (when [seconds] is null) waiting for an unlock. With [yes] it's a question, answered by that button or Cancel. */
+    class Action(val title: String, val detail: String, var seconds: Int?, val yes: String? = null, val onResult: (Boolean) -> Unit)
 
     /** The app most recently opened this turn, so the full view can offer a way back to it. */
     class Opened(val label: String, val intent: Intent)
@@ -173,6 +173,38 @@ object TurnUi {
         TurnActivity.toBack()
     }
 
+    /**
+     * Get the full view out of the way, so that the app behind it is the one on the screen. BLOCKS the
+     * calling thread; false if it can't shrink or there's no turn.
+     */
+    fun reveal(): Boolean {
+        if (!active || (fullShown && !OrbOverlay.permitted(app))) return false
+        if (!fullShown) { deliberate = true; return true } // already an orb; from here on the assistant is working in an app
+        main.post { shrink() }
+        repeat(REVEAL_TRIES) {
+            Thread.sleep(REVEAL_STEP_MS)
+            if (!fullShown) { Thread.sleep(REVEAL_STEP_MS * 3); return active } // the app behind needs a moment too
+        }
+        return false
+    }
+
+    /** Run [look] with the orb and its bubble out of the picture for a moment. Not on the main thread. */
+    fun <T> withoutOrb(look: () -> T): T {
+        main.post { orb.setSeen(false) }
+        Thread.sleep(REVEAL_STEP_MS)
+        try { return look() } finally { main.post { orb.setSeen(true) } }
+    }
+
+    /** Run [touch] with the orb and its bubble letting touches through to the app below. Not on the main thread. */
+    fun letThrough(touch: () -> Unit) {
+        main.post { orb.setTouchable(false) }
+        Thread.sleep(REVEAL_STEP_MS)
+        try { touch() } finally { main.post { orb.setTouchable(true) } }
+    }
+
+    /** App control was turned on or off, which changes how the orb is drawn. */
+    fun redrawOrb() { main.post { if (orbShown) { orb.hide(); orbShown = orb.show(app) } } }
+
     fun expand() { touch(); TurnActivity.show(app) }
 
     fun touch() { lastInteractionMs = SystemClock.elapsedRealtime() }
@@ -202,6 +234,21 @@ object TurnUi {
         // On a stuck main thread fall through to "not opened" rather than launching unannounced.
         runCatching { latch.await(windowMs + 3000, TimeUnit.MILLISECONDS) }
         return go.get()
+    }
+
+    /** Ask the user something on the current surface. BLOCKS the calling thread; only tapping [yes] in time counts as agreeing. */
+    fun ask(title: String, detail: String, yes: String, waitMs: Long): Boolean {
+        if (!active || !(fullShown || orbShown) || isLocked(app)) return false
+        val latch = CountDownLatch(1)
+        val agreed = AtomicBoolean(false)
+        val a = Action(title, detail, null, yes) { agreed.set(it); latch.countDown() }
+        actionPending = true; touch()
+        main.post { resolve(false); action = a; actionPending = true; render() }
+        // The conversation mustn't end for lack of speech while the question is open.
+        val until = SystemClock.elapsedRealtime() + waitMs
+        while (active && SystemClock.elapsedRealtime() < until && !latch.await(1, TimeUnit.SECONDS)) touch()
+        main.post { if (action === a) resolve(false) }
+        return agreed.get() && active
     }
 
     private fun tick(a: Action) {
@@ -262,4 +309,6 @@ object TurnUi {
     private const val LEVEL_GAIN = 6f
     private const val SHOW_CHECK_MS = 600L
     private const val SHOW_RETRY_MS = 300L
+    private const val REVEAL_STEP_MS = 100L
+    private const val REVEAL_TRIES = 20
 }
