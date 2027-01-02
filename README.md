@@ -61,11 +61,11 @@ Android asks once whether to allow that. On GrapheneOS, leave **Network** allowe
 
 ### 2. Connect it with one code
 
-<img src="docs/images/connect.png" alt="The top of the app, with the button Scan setup code" width="280" align="right">
+<img src="docs/images/connect.png" alt="The start screen, with the button Scan setup code" width="280" align="right">
 
 In the enCadence console, open **My devices → Add device → Phone**. It shows a QR code. Or ask your admin to make one for you.
 
-In the app, tap **Scan setup code** and scan it. That sets up everything: the conversation, the phone actions, and the phone's own key.
+In the app, tap **Scan setup code** and scan it. That sets up everything: the conversation, the phone actions, and the phone's own key. The start screen then shows a green **Connected**.
 
 A code works once, for 10 minutes. Can't scan it? Tap **Type setup code**.
 
@@ -75,9 +75,9 @@ A code works once, for 10 minutes. Can't scan it? Tap **Type setup code**.
 
 ### 3. Allow what it needs
 
-<img src="docs/images/checklist.png" alt="The checklist in the app, with a green check mark in every row" width="280" align="right">
+<img src="docs/images/checklist.png" alt="The Permissions page, with a green check mark in every row" width="280" align="right">
 
-Tap the button in each row, until every row has a green ✓.
+Tap **☰ Settings → Permissions**, then the button in each row, until every row at the top has a green ✓.
 
 - **Digital assistant app:** so that it listens, also after a restart. Choose **Voice Assistant** in the list.
 - **Microphone:** to hear you.

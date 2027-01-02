@@ -46,7 +46,7 @@ If the tools server uses phone certificates, the app gets and renews one by itse
 phone's secure hardware and can't be copied off it, so a stolen token is useless without the phone.
 The conversation server can ask for the same certificate. For that, the phone needs its own key for that server, not one
 it shares with other devices.
-Under **Device tools**, the app shows the certificate's CN and serial number, so an admin can find it at the CA.
+On its start screen, the app shows the certificate's CN and serial number, so an admin can find it at the CA.
 
 ## Build from source
 
@@ -65,7 +65,8 @@ Under **Device tools**, the app shows the certificate's CN and serial number, so
 
 ```
 app/src/main/java/com/homelab/voiceassistant/
-  MainActivity.kt    Settings screen and setup checklist
+  MainActivity.kt    Start screen: connecting, connection status, settings menu
+  settings/          The settings pages
   BootReceiver.kt    Restarts device tools after a reboot
   audio/             Capture, resampling, playback, chime, voice detection
   config/            On-device settings

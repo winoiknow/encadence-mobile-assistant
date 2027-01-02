@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+    <TextView style="@style/Hint" android:text="@string/wake_subtitle" android:layout_marginBottom="8dp" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/wakeEnabled" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/wake_enabled" />
+
+    <RadioGroup android:id="@+id/wakeMode" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <RadioButton android:id="@+id/rbBuiltin" style="@style/Choice" android:text="@string/wake_builtin" />
+        <RadioButton android:id="@+id/rbCustom" style="@style/Choice" android:text="@string/wake_custom" />
+    </RadioGroup>
+    <TextView android:id="@+id/wakeStatus" style="@style/Hint" />
+    <EditText android:id="@+id/wakeUrl" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/wake_url_hint"
+        android:inputType="textUri" android:autofillHints="" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+        <Button android:id="@+id/importUrl" style="@style/PlainButton" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/wake_import_url" />
+        <Button android:id="@+id/pickFile" style="@style/PlainButton" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/wake_pick_file" />
+    </LinearLayout>
+
+    <com.homelab.voiceassistant.settings.SliderRow android:id="@+id/threshold" android:layout_width="match_parent" android:layout_height="wrap_content" app:sliderMax="100"
+        app:sliderHint="@string/wake_threshold_hint" />
+    <com.homelab.voiceassistant.settings.SliderRow android:id="@+id/debounce" android:layout_width="match_parent" android:layout_height="wrap_content" app:sliderMax="3"
+        app:sliderHint="@string/wake_debounce_hint" />
+    <com.homelab.voiceassistant.settings.SliderRow android:id="@+id/refractory" android:layout_width="match_parent" android:layout_height="wrap_content" app:sliderMax="3000"
+        app:sliderHint="@string/wake_refractory_hint" />
+</LinearLayout>

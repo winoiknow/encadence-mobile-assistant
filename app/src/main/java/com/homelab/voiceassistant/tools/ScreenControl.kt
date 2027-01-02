@@ -81,7 +81,7 @@ class ScreenControl : AccessibilityService() {
             val before = front()
             if (ControlRules.blocked(before.packageName, before.app)) throw Refused("${before.app} is off limits for the assistant; the user has to do this", final = true)
             if (action != "back" && before.packageName !in WebhookConfig(this).controlApps)
-                throw Refused("the user hasn't allowed you to control ${before.app}; they can add it in the enCadence app, under Setup & permissions")
+                throw Refused("the user hasn't allowed you to control ${before.app}; they can add it in the enCadence app: Settings, Device tools")
             if (action == "look") look(before) else {
                 when (action) {
                     "back" -> press(GLOBAL_ACTION_BACK)
@@ -331,7 +331,7 @@ class ScreenControl : AccessibilityService() {
 
     /** A picture for autopilot, the model at home that does whole tasks. Everything but the app itself is painted over. */
     private fun look(before: Front): JsonObject {
-        if (!WebhookConfig(this).sendPictures) throw Refused("autopilot is off at the moment. The user can turn on the switch Autopilot in the enCadence app, under Setup & permissions, at any time, so try again whenever they ask", final = true)
+        if (!WebhookConfig(this).sendPictures) throw Refused("autopilot is off at the moment. The user can turn on the switch Autopilot in the enCadence app (Settings, Device tools) at any time, so try again whenever they ask", final = true)
         val now = settled(before)
         if (now == null || now.packageName != before.packageName) throw Refused("the screen is still changing")
         val picture = TurnUi.withoutOrb { Picture.take(this) } ?: throw Refused("Android gave no picture of the screen")

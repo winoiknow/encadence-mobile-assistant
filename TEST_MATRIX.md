@@ -17,9 +17,9 @@ install; every row should pass before cutting a release. Fill the **Result** col
 | # | Test | How | Expected | Result |
 |---|------|-----|----------|--------|
 | A1 | Clean install | `adb install -r app-release.apk` (or debug) | `Success`; launcher icon present (adaptive icon renders) | |
-| A2 | Server config on-device | Open app → Settings → enter s2s host/model/token | Saved; **not** baked into APK (BuildConfig is only a dev default) | |
+| A2 | Server config on-device | Open app → Settings → Server configuration → enter s2s host/model/token | Saved; **not** baked into APK (BuildConfig is only a dev default) | |
 | A3 | Standing instructions | Settings → enter context instructions | Persisted; injected at session start (see C-block) | |
-| A4 | Assistant role + VIS | Settings → Digital assistant app → select this app | Setup checklist shows assistant **bound**; `settings get secure voice_interaction_service` returns this app's component (not empty) | |
+| A4 | Assistant role + VIS | Settings → Permissions → Digital assistant app → select this app | Its row shows assistant **bound**; `settings get secure voice_interaction_service` returns this app's component (not empty) | |
 | A5 | Mic/contacts/phone/SMS permissions | Grant via in-app flow | All required runtime permissions granted; no adb grants needed | |
 | A6 | Battery unrestricted | Settings → "Allow unrestricted battery use" | `dumpsys deviceidle whitelist \| grep $PKG` present / `isIgnoringBatteryOptimizations` true | |
 | A7 | Overlay permission | Grant "Display over other apps" | `Settings.canDrawOverlays` true (needed for the full view, orb + cancel window) | |

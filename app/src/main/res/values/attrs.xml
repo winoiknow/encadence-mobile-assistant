@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="SettingRow">
+        <attr name="rowTitle" format="string" />
+        <attr name="rowDetail" format="string" />
+        <attr name="rowButton" format="string" />
+    </declare-styleable>
+    <declare-styleable name="SliderRow">
+        <attr name="sliderHint" format="string" />
+        <attr name="sliderMax" format="integer" />
+    </declare-styleable>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+    <TextView style="@style/Hint" android:text="@string/vad_subtitle" android:layout_marginBottom="8dp" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/vadEnabled" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/vad_enabled" />
+    <com.homelab.voiceassistant.settings.SliderRow android:id="@+id/vadThreshold" android:layout_width="match_parent" android:layout_height="wrap_content" app:sliderMax="100"
+        app:sliderHint="@string/vad_threshold_hint" />
+    <com.homelab.voiceassistant.settings.SliderRow android:id="@+id/followup" android:layout_width="match_parent" android:layout_height="wrap_content" app:sliderMax="8000"
+        app:sliderHint="@string/vad_followup_hint" />
+    <com.homelab.voiceassistant.settings.SliderRow android:id="@+id/hangover" android:layout_width="match_parent" android:layout_height="wrap_content" app:sliderMax="2000"
+        app:sliderHint="@string/vad_hangover_hint" />
+</LinearLayout>
