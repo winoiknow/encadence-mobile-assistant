@@ -288,7 +288,10 @@ class ToolRouter(private val appContext: Context) {
         val pm = appContext.packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { it.loadLabel(pm).toString() to it.activityInfo }
-        val found = Requests.matchNames(said, apps.map { it.first }).map { apps[it] }
+        val found = Requests.matchNames(said, apps.map { it.first }).map { apps[it] }.ifEmpty {
+            // The name under the icon can be shorter than the app's own: "Deck" and "Nextcloud Deck".
+            Requests.matchNames(said, apps.map { it.second.applicationInfo.loadLabel(pm).toString() }).map { apps[it] }
+        }
         if (found.isEmpty()) return err("no app called '$said' on this phone")
         if (found.size > 1) {
             val names = found.map { it.first }.distinct()
