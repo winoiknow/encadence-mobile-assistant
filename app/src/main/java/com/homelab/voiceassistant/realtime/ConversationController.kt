@@ -424,6 +424,7 @@ object ConversationController {
             override fun onSpeechStarted() {
                 pl.flush()        // barge-in
                 SpokenYes.shared.speechStarted()
+                ScreenControl.userSpoke()
                 heardUser = true
                 followupGen++     // user is speaking again — cancel any pending follow-up close
                 gating = false    // stream this utterance cleanly (server VAD owns endpointing)

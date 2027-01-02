@@ -195,8 +195,7 @@ that forbid screenshots give neither text nor a picture.
 ```
 Does one thing in the app on the screen, through Android's accessibility access. `can_tap` is what the screen offers
 afterwards, and `nothing_changed` is true if the action had no visible effect. `tap` also takes `x` and `y`, from 0 to 1000
-across the screen, and `hold: true` for a long press. These are for agents that work from a picture; the tools server doesn't
-pass them on.
+across the screen, and `hold: true` for a long press. These are for a model that works from pictures, as below.
 
 - The user must turn it on in Android's accessibility settings, and choose each app in this app. Settings, permission
   dialogs, the app itself, and apps that look like banking, payment, password or sign-in code apps can't be chosen. That is
@@ -211,6 +210,11 @@ pass them on.
   After any other answer the agent can read it again and ask once more. After silence, or when the conversation ends, the
   phone takes the text out of the field again. Without text to read, or with more than 600 characters, it asks on the screen.
 - Password fields are never filled in or read.
+
+**Whole tasks.** The tools server can let a small model of your own do several steps in a row. It then asks for pictures with
+`{ "action": "look", "task": "<id>" }`, which returns `picture`, a JPEG in base64. This works only if the user turned on
+**Whole tasks** and chose the app. Only that app can be seen: notifications, other apps and the orb are painted over. All rules
+above hold for each step. Once the user starts talking, the phone refuses the rest of that task. See PROTOCOL.md of the tools server.
 
 ### Opening apps: what the user sees
 

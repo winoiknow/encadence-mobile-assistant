@@ -6,5 +6,6 @@
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
     android:description="@string/control_description"
     android:settingsActivity="com.homelab.voiceassistant.MainActivity" />

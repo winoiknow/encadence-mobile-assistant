@@ -548,6 +548,10 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
         findViewById<Button>(R.id.controlAppsChoose).setOnClickListener { chooseControlApps() }
+        findViewById<Switch>(R.id.sendPictures).apply {
+            isChecked = WebhookConfig(context).sendPictures
+            setOnCheckedChangeListener { _, on -> WebhookConfig(context).sendPictures = on }
+        }
         findViewById<Switch>(R.id.readScreen).apply {
             isChecked = WebhookConfig(context).readScreen
             setOnCheckedChangeListener { _, on -> WebhookConfig(context).readScreen = on }

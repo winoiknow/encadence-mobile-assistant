@@ -36,9 +36,11 @@
     <string name="screen_optional">Optional. When you ask about what you\'re looking at, its text goes to your server. If the app doesn\'t share its text, the phone reads it from a picture that never leaves the phone. Never while locked.</string>
     <string name="setup_control_title">Control apps (experimental)</string>
     <string name="control_optional">Experimental: use at your own risk. Lets the assistant scroll, tap and type in apps you choose. It can tap the wrong thing, so watch what it does. If Android calls it restricted: App info, ⋮, Allow restricted settings.</string>
-    <string name="control_description">Experimental: use at your own risk. Lets your assistant go back or home, scroll, tap and type when you ask it to, only in the apps you choose in enCadence and only during a conversation. The names of the buttons on the screen go to your server. It never works while the phone is locked, and it asks you before it taps anything that could send, buy or delete. For a message, a spoken yes is enough.</string>
+    <string name="control_description">Experimental: use at your own risk. Lets your assistant go back or home, scroll, tap and type when you ask it to, only in the apps you choose in enCadence and only during a conversation. The names of the buttons on the screen go to your server, and pictures of the app only if you turn on whole tasks. It never works while the phone is locked, and it asks you before it taps anything that could send, buy or delete. For a message, a spoken yes is enough.</string>
     <string name="control_apps_title">Apps it may control</string>
     <string name="control_apps_none">None chosen yet. Banking, password and sign-in code apps and Settings are always left out.</string>
+    <string name="pictures_title">Whole tasks (experimental)</string>
+    <string name="pictures_optional">Optional, at your own risk. A small model on your server does all the steps in an app you chose above. For that, pictures of the app go to your server while it works. Talk, or hold the orb, to stop it.</string>
     <string name="btn_choose">Choose</string>
     <string name="calendar_optional">Optional. Lets the assistant read your calendar and add events.</string>
     <string name="notif_access_optional">Optional. What they say goes to your server when you ask for it. If Android calls it restricted: App info, ⋮, Allow restricted settings.</string>
