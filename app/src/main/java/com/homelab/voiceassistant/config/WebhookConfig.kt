@@ -48,7 +48,7 @@ class WebhookConfig(context: Context) {
         get() = prefs.getStringSet(KEY_CONTROL_APPS, null).orEmpty().toSet()
         set(v) = prefs.edit().putStringSet(KEY_CONTROL_APPS, v).apply()
 
-    /** Whether pictures of those apps may go to the user's server, where a small model does whole tasks. Off until turned on. */
+    /** Whether pictures of those apps may go to the user's server, where a small model does whole tasks (autopilot). Off until turned on. */
     var sendPictures: Boolean
         get() = prefs.getBoolean(KEY_SEND_PICTURES, false)
         set(v) = prefs.edit().putBoolean(KEY_SEND_PICTURES, v).apply()

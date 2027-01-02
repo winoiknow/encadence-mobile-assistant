@@ -20,7 +20,7 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
   can't be chosen. Before it taps anything that could buy or delete, it asks you on the screen. Before it sends a message
   it reads it aloud and waits for your spoken yes; say nothing for 3 seconds and it isn't sent: the text is taken out again and
   the conversation ends.
-- **Whole tasks (experimental, use at your own risk)**: a small model on your own server can do all the steps in an app you
+- **Autopilot (experimental, use at your own risk)**: say "on autopilot", and a small model on your own server does all the steps in an app you
   chose, so the assistant only passes on what you want and gets the result. Pictures of that app go to your server while it
   works, without notifications or other apps. Talk, or hold the orb, to stop it. Off by default; it needs a tools server with
   that model.

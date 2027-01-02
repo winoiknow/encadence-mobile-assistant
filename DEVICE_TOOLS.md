@@ -211,9 +211,9 @@ across the screen, and `hold: true` for a long press. These are for a model that
   phone takes the text out of the field again. Without text to read, or with more than 600 characters, it asks on the screen.
 - Password fields are never filled in or read.
 
-**Whole tasks.** The tools server can let a small model of your own do several steps in a row. It then asks for pictures with
+**Autopilot.** The tools server can let a small model of your own do several steps in a row. It then asks for pictures with
 `{ "action": "look", "task": "<id>" }`, which returns `picture`, a JPEG in base64. This works only if the user turned on
-**Whole tasks** and chose the app. Only that app can be seen: notifications, other apps and the orb are painted over. All rules
+**Autopilot** and chose the app. Only that app can be seen: notifications, other apps and the orb are painted over. All rules
 above hold for each step. Once the user starts talking, the phone refuses the rest of that task. See PROTOCOL.md of the tools server.
 
 ### Opening apps: what the user sees

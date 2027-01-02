@@ -329,9 +329,9 @@ class ScreenControl : AccessibilityService() {
         return now
     }
 
-    /** A picture for the model at home that does whole tasks. Everything but the app itself is painted over. */
+    /** A picture for autopilot, the model at home that does whole tasks. Everything but the app itself is painted over. */
     private fun look(before: Front): JsonObject {
-        if (!WebhookConfig(this).sendPictures) throw Refused("whole tasks are off at the moment. The user can turn on the switch Whole tasks in the enCadence app, under Setup & permissions, at any time, so try again whenever they ask", final = true)
+        if (!WebhookConfig(this).sendPictures) throw Refused("autopilot is off at the moment. The user can turn on the switch Autopilot in the enCadence app, under Setup & permissions, at any time, so try again whenever they ask", final = true)
         val now = settled(before)
         if (now == null || now.packageName != before.packageName) throw Refused("the screen is still changing")
         val picture = TurnUi.withoutOrb { Picture.take(this) } ?: throw Refused("Android gave no picture of the screen")

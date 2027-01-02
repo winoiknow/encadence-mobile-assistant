@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** Pictures of the screen for the model at home that does whole tasks. They are never stored. */
+/** Pictures of the screen for autopilot, the model at home that does whole tasks. They are never stored. */
 internal object Picture {
     /** As in the comparison of the models: about 1008 x 2240. More is slower and no better. */
     private const val MAX_PIXELS = 1008 * 2240
