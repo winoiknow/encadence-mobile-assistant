@@ -6,11 +6,25 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A start screen and a settings menu** instead of one long page. The start screen shows the version, connects the phone with a code,
+  and shows the server, the model and the phone's certificate. **☰ Settings** opens Permissions, Server configuration, Wake word, Tuning and
+  Device tools.
+- Wake word and tuning changes apply at once, without a Save button. Leaving the server page with changes asks whether to save them.
+
+### Fixed
+
+- Changing wake word settings before the microphone was allowed closed the app.
+
 ### Added
 
+- The start screen shows whether the server, token, model and certificate work: green for connected, red with the reason if not. It connects for a
+  moment to find out, and doesn't listen.
+- Turning on Autopilot shows a warning first, and it stays off until you agree.
 - New phone actions: open an app by name, set alarms and timers, change the volume, switch the flashlight, read the
   calendar and add events, read notifications, and answer messages from them. They need an updated tools server.
-- Two optional rows in the setup checklist: **Calendar**, and **Read and answer notifications**. Both are off until you
+- Two optional permissions: **Calendar**, and **Read and answer notifications**. Both are off until you
   allow them.
 - What notifications say is read only when you ask. Sign-in codes are left out, and while the phone is locked it follows
   Android's own setting for showing notifications on the lock screen.
@@ -25,7 +39,7 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
   works, without notifications or other apps. Talk, or hold the orb, to stop it. Off by default; it needs a tools server with
   that model.
 - "What does this say?" The assistant can read the text of the app you're looking at, once you turn on **Read the screen
-  when asked** in the setup checklist. It shrinks to its orb and asks Android for the text once.
+  when asked** under Permissions. It shrinks to its orb and asks Android for the text once.
   It doesn't work while the phone is locked, and apps that forbid screenshots stay hidden from it. Many apps
   share little or nothing, so the phone then reads the text from a picture of the screen. That happens on the phone, and
   the picture never leaves it. For a page in Firefox the assistant can also open the address itself, if it's public.

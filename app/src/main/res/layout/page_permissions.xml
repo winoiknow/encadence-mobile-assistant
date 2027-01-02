@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+    <TextView style="@style/Hint" android:text="@string/setup_subtitle" android:layout_marginBottom="8dp" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/assistant" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_assistant_title" app:rowButton="@string/btn_set" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/microphone" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_mic_title" app:rowButton="@string/btn_grant" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/notifications" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_notif_title" app:rowButton="@string/btn_grant" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/phoneActions" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_tools_title" app:rowButton="@string/btn_grant" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/overlay" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_overlay_title" app:rowButton="@string/btn_grant" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/battery" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_battery_title" app:rowButton="@string/btn_grant" />
+    <TextView style="@style/Heading" android:text="@string/optional_section" android:layout_marginTop="24dp" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/calendar" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_calendar_title" app:rowButton="@string/btn_grant" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/readNotifications" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_notif_access_title" app:rowButton="@string/btn_grant" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/readScreen" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_screen_title"
+        app:rowDetail="@string/screen_optional" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/control" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/setup_control_title" app:rowButton="@string/btn_grant" />
+    <TextView style="@style/Heading" android:text="@string/location_section" android:layout_marginTop="24dp" />
+    <TextView style="@style/Hint" android:text="@string/location_subtitle" android:layout_marginBottom="8dp" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/location" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/location_share" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/locationPrecise" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/location_precise"
+        app:rowDetail="@string/location_precise_hint" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/locationPermission" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/location_grant" app:rowButton="@string/btn_grant" />
+</LinearLayout>

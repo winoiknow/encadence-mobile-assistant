@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+    <TextView style="@style/Hint" android:text="@string/tools_subtitle" android:layout_marginBottom="8dp" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/toolsEnabled" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/tools_enabled" />
+
+    <RadioGroup android:id="@+id/toolsRoute" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <RadioButton android:id="@+id/routeServer" style="@style/Choice" android:text="@string/tools_route_server" />
+        <RadioButton android:id="@+id/routeWebhook" style="@style/Choice" android:text="@string/tools_route_webhook" />
+    </RadioGroup>
+
+    <LinearLayout android:id="@+id/serverPanel" style="@style/Card" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/toolsLinkStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" />
+        <LinearLayout android:id="@+id/pairForm" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <Button android:id="@+id/scanPairing" style="@style/MainButton" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:text="@string/tools_scan" />
+            <TextView style="@style/Label" android:labelFor="@+id/toolsServer" android:text="@string/tools_server_label" />
+            <EditText android:id="@id/toolsServer" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/tools_server_hint"
+                android:importantForAutofill="no" android:inputType="textUri" />
+            <TextView style="@style/Label" android:labelFor="@+id/pairingCode" android:text="@string/tools_code_label" />
+            <EditText android:id="@id/pairingCode" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/tools_code_hint"
+                android:importantForAutofill="no" android:inputType="textCapCharacters|textNoSuggestions" />
+            <Button android:id="@+id/pair" style="@style/PlainButton" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/tools_pair" />
+        </LinearLayout>
+        <Button android:id="@+id/unpair" style="@style/PlainButton" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/tools_unpair" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/webhookPanel" style="@style/Card" android:layout_marginTop="8dp">
+        <TextView style="@style/Hint" android:text="@string/tools_url_label" />
+        <TextView android:id="@+id/toolsUrl" style="@style/Value" android:textIsSelectable="true" android:fontFamily="monospace" />
+        <TextView style="@style/Hint" android:text="@string/tools_token_label" android:layout_marginTop="8dp" />
+        <TextView android:id="@+id/toolsToken" style="@style/Value" android:minHeight="48dp" android:fontFamily="monospace" />
+        <Button android:id="@+id/regenToken" style="@style/PlainButton" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/tools_regen" />
+    </LinearLayout>
+
+    <TextView style="@style/Heading" android:text="@string/experimental_section" android:layout_marginTop="24dp" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/controlApps" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/control_apps_title" app:rowButton="@string/btn_choose" />
+    <com.homelab.voiceassistant.settings.SettingRow android:id="@+id/autopilot" android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:rowTitle="@string/pictures_title"
+        app:rowDetail="@string/pictures_optional" />
+</LinearLayout>

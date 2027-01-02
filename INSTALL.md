@@ -46,31 +46,36 @@ services are used or required. Plan ~15 minutes for a first device.
 > it first — note that uninstalling **wipes the on-device config** (server host, token, wake/VAD
 > settings), so you'll redo the setup below.
 
-Launch the app once installed; it opens the **Settings** screen, which doubles as the setup
-checklist.
+Launch the app once installed; it opens the start screen. Everything else is under **☰ Settings** at the bottom left.
 
 ---
 
 ## 3. First-run setup (in-app)
 
-Work top to bottom. Each row of the **Setup** checklist shows when it's done.
+Each row under **Settings → Permissions** shows when it's done.
 
-**With an enCadence console:** tap **Scan setup code** at the top and scan the code from the console's **Devices** page. That fills in
+**With an enCadence console:** tap **Scan setup code** on the start screen and scan the code from the console's **Devices** page. That fills in
 the server connection (3a) and pairs the phone for phone actions, so continue at 3b.
 
 ### 3a. Server connection
+
+Under **Settings → Server configuration**:
+
 - **Host / Model / Token** — enter your s2s values. (These live only on the device; nothing is
   baked into the APK.)
 - **Instructions** *(optional)* — standing context for the assistant, injected at the start of
   every session (e.g. your name, preferences, "be concise").
-- Tap **Save**.
+- Tap **Save**. The start screen then shows **Connected** in green, or in red why it doesn't work.
 
 ### 3b. Digital assistant role  ⚠️ required for boot survival
+
+This and 3c to 3d are under **Settings → Permissions**.
+
 - Tap **Set**. Android's settings page for it opens: pick this app as the **Digital assistant app**.
 - This sets both the assistant **role** *and* `voice_interaction_service`. The latter is what makes
   the always-listening wake service **auto-restart after a reboot** (after first unlock). Granting
   only the role (e.g. via `cmd role`) is **not enough** — the listener won't come back at boot.
-- The checklist shows it as set only when `voice_interaction_service` is actually set.
+- The row shows it as set only when `voice_interaction_service` is actually set.
 
 ### 3c. Permissions
 - **Microphone** — required for wake + capture.
@@ -121,10 +126,11 @@ See [DEVICE_TOOLS.md](DEVICE_TOOLS.md) for the full webhook contract.
 
 ## 5. Wake word & turn-taking (optional tuning)
 
-Defaults work well; tune in Settings if needed:
+Defaults work well. To change them, use **Settings → Wake word** and **Settings → Tuning**. Changes apply at once.
+
 - **Wake word** — built-in "Hey Jarvis", or import a custom openWakeWord `.onnx` (file or URL).
   Sliders: detection threshold, debounce (consecutive frames), post-turn settle.
-- **Turn-taking (voice activity)** — on-device Silero VAD ends the turn on real silence and keeps
+- **Turn-taking**, under Tuning — on-device Silero VAD ends the turn on real silence and keeps
   follow-ups seamless. Sliders: VAD speech threshold, follow-up window, speech hangover. Turn VAD
   **off** to fall back to a fixed follow-up window.
 - For navigation: install **Organic Maps** or **OsmAnd** from F-Droid (the `navigate` tool opens
@@ -132,7 +138,7 @@ Defaults work well; tune in Settings if needed:
 
 ### Location sharing (optional, off by default)
 
-Settings → **Location** → "Share my location with the assistant" lets the agent answer "near me",
+Settings → Permissions → "Share my location with the assistant" lets the agent answer "near me",
 nearby-place, and recommendation requests. When on (and the location permission is granted), the
 app injects your current position into the session context **each turn**.
 
@@ -163,7 +169,7 @@ For a full acceptance pass, work through [TEST_MATRIX.md](TEST_MATRIX.md).
 
 | Symptom | Likely cause / fix |
 |---------|--------------------|
-| After updating the app, the checklist says Android hasn't started the assistant | Restart the phone. Android 17 can fail to start it again during an update. Until then the wake word works once you've opened the app, but the assist gesture doesn't. |
+| After updating the app, the app says Android hasn't started the assistant | Restart the phone. Android 17 can fail to start it again during an update. Until then the wake word works once you've opened the app, but the assist gesture doesn't. |
 | Wake doesn't survive reboot | `voice_interaction_service` not set — re-pick the app as **Digital assistant app** (§3b), not just the role. |
 | "No usable network" / socket won't connect | GrapheneOS **per-app network** toggle is off (§3e), or airplane mode. |
 | Webhooks unreachable over WireGuard (but ping works) | App isn't in the tunnel's **routed apps** (split tunnel). Add it (§4b). |

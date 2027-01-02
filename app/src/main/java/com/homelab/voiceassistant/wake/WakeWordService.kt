@@ -194,8 +194,13 @@ class WakeWordService : Service() {
         private const val NOTIF_ID = 42
         const val ACTION_RELOAD = "com.homelab.voiceassistant.wake.RELOAD"
 
-        fun start(context: Context) {
-            ContextCompat.startForegroundService(context, Intent(context, WakeWordService::class.java))
+        /** Does nothing without the microphone: Android doesn't let the service run then, and the app would crash. */
+        fun start(context: Context) = send(context, Intent(context, WakeWordService::class.java))
+
+        private fun send(context: Context, intent: Intent) {
+            val allowed = ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO)
+            if (allowed == PackageManager.PERMISSION_GRANTED) ContextCompat.startForegroundService(context, intent)
+            else Log.w(TAG, "RECORD_AUDIO not granted, so not listening")
         }
 
         /** Stop always-listening (releases the mic and ends inference). */
@@ -204,9 +209,6 @@ class WakeWordService : Service() {
         }
 
         /** Rebuild the detector from the current WakeConfig (call after changing the model). */
-        fun reload(context: Context) {
-            val i = Intent(context, WakeWordService::class.java).setAction(ACTION_RELOAD)
-            ContextCompat.startForegroundService(context, i)
-        }
+        fun reload(context: Context) = send(context, Intent(context, WakeWordService::class.java).setAction(ACTION_RELOAD))
     }
 }

@@ -36,6 +36,7 @@ class RealtimeClient(
     private val callbacks: Callbacks,
     /** This phone's certificate, for servers that ask for one. */
     private val identity: PhoneIdentity? = null,
+    private val maxReconnects: Int = MAX_RECONNECTS,
 ) {
     interface Callbacks {
         fun onConnected()
@@ -99,7 +100,7 @@ class RealtimeClient(
             .url(url)
             .apply { if (token.isNotBlank()) addHeader("Authorization", "Bearer $token") }
             .build()
-        Log.i(TAG, "connecting to $url" + if (attempts > 0) " (retry $attempts/$MAX_RECONNECTS)" else "")
+        Log.i(TAG, "connecting to $url" + if (attempts > 0) " (retry $attempts/$maxReconnects)" else "")
         val tls = certificate()
         val http = if (tls == null) client else client.newBuilder().sslSocketFactory(tls.sockets, tls.trust).build()
         synchronized(this) {
@@ -111,7 +112,7 @@ class RealtimeClient(
     /** Schedule a backoff reconnect, or give up (terminal onError) past the cap. */
     private fun scheduleReconnect(cause: String) {
         if (closedByClient) { callbacks.onClosed(); return }
-        if (attempts >= MAX_RECONNECTS) {
+        if (attempts >= maxReconnects) {
             Log.e(TAG, "giving up after $attempts reconnect attempts ($cause)")
             callbacks.onError("connection lost: $cause")
             callbacks.onClosed()

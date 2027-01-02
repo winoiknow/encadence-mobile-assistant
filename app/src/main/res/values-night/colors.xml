@@ -2,4 +2,11 @@
 <resources>
     <color name="status_done">#5FD394</color>
     <color name="status_to_do">#F0BE5A</color>
+    <color name="status_optional">#A9B4C6</color>
+    <color name="status_failed">#FF8A80</color>
+    <color name="accent">#B49BFF</color>
+    <color name="on_accent">#14102A</color>
+    <color name="page">#0F1420</color>
+    <color name="card">#1B2233</color>
+    <color name="menu">#262F44</color>
 </resources>

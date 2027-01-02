@@ -1,420 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fitsSystemWindows="true">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:fitsSystemWindows="true">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="24dp">
-
-        <ImageView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp" android:adjustViewBounds="true"
-            android:src="@drawable/banner" android:contentDescription="@string/banner_description" />
-
-        <!-- Everything at once, with a setup code -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/connect_section" android:textSize="22sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/connect_subtitle" android:textSize="14sp"
-            android:paddingTop="2dp" android:paddingBottom="8dp" />
-        <Button android:id="@+id/scanSetup" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/connect_scan" />
-        <Button android:id="@+id/typeSetup" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginBottom="24dp"
-            android:text="@string/connect_type" style="?android:attr/borderlessButtonStyle" />
-
-        <!-- Setup & permissions (Phase 6 onboarding + ongoing status) -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/setup_section" android:textSize="22sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/setup_subtitle" android:textSize="14sp"
-            android:paddingTop="2dp" android:paddingBottom="8dp" />
-
-        <!-- Digital assistant role -->
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/setup_assistant_title" android:textStyle="bold" />
-                <TextView android:id="@+id/setupAssistantStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
+            android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingTop="24dp" android:paddingBottom="16dp">
+
+            <ImageView android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:maxHeight="128dp"
+                android:src="@drawable/banner" android:contentDescription="@string/banner_description" />
+            <TextView android:id="@+id/version" style="@style/Hint" android:gravity="center" android:layout_marginTop="8dp" />
+
+            <TextView android:id="@+id/toDo" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:padding="16dp" android:background="@drawable/card"
+                android:textColor="@color/status_to_do" android:textSize="16sp" android:visibility="gone" />
+
+            <TextView style="@style/Heading" android:text="@string/connect_section" android:layout_marginTop="16dp" />
+            <TextView style="@style/Hint" android:text="@string/connect_subtitle" />
+            <Button android:id="@+id/scanSetup" style="@style/MainButton" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:text="@string/connect_scan" />
+            <Button android:id="@+id/typeSetup" style="@style/PlainButton" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/connect_type" />
+
+            <LinearLayout android:id="@+id/serverCard" style="@style/Card" android:layout_marginTop="12dp">
+                <TextView android:id="@+id/serverStatus" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite" android:textSize="16sp" android:textStyle="bold" />
+                <TextView style="@style/Hint" android:text="@string/label_host" android:layout_marginTop="8dp" />
+                <TextView android:id="@+id/endpoint" style="@style/Value" />
+                <TextView android:id="@+id/modelLabel" style="@style/Hint" android:text="@string/label_model" android:layout_marginTop="8dp" />
+                <TextView android:id="@+id/model" style="@style/Value" />
             </LinearLayout>
-            <Button android:id="@+id/setupAssistantBtn" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_set" />
-        </LinearLayout>
 
-        <!-- Microphone -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/setup_mic_title" android:textStyle="bold" />
-                <TextView android:id="@+id/setupMicStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
+            <LinearLayout style="@style/Card" android:layout_marginTop="12dp">
+                <TextView style="@style/RowTitle" android:text="@string/certificate_title" />
+                <TextView android:id="@+id/certificate" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:textColor="?android:attr/textColorSecondary"
+                    android:textIsSelectable="true" android:textSize="14sp" />
             </LinearLayout>
-            <Button android:id="@+id/setupMicBtn" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_grant" />
         </LinearLayout>
+    </ScrollView>
 
-        <!-- Notifications -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/setup_notif_title" android:textStyle="bold" />
-                <TextView android:id="@+id/setupNotifStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
-            </LinearLayout>
-            <Button android:id="@+id/setupNotifBtn" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_grant" />
-        </LinearLayout>
-
-        <!-- Phone actions -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/setup_tools_title" android:textStyle="bold" />
-                <TextView android:id="@+id/setupToolsStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
-            </LinearLayout>
-            <Button android:id="@+id/setupToolsBtn" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_grant" />
-        </LinearLayout>
-
-        <!-- Display over other apps -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/setup_overlay_title" android:textStyle="bold" />
-                <TextView android:id="@+id/overlayStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
-            </LinearLayout>
-            <Button android:id="@+id/overlayGrant" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_grant" />
-        </LinearLayout>
-
-        <!-- Unrestricted battery -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/setup_battery_title" android:textStyle="bold" />
-                <TextView android:id="@+id/batteryStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
-            </LinearLayout>
-            <Button android:id="@+id/batteryGrant" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_grant" />
-        </LinearLayout>
-
-        <!-- Calendar (optional) -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/setup_calendar_title" android:textStyle="bold" />
-                <TextView android:id="@+id/calendarStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
-            </LinearLayout>
-            <Button android:id="@+id/calendarGrant" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_grant" />
-        </LinearLayout>
-
-        <!-- Notification access (optional) -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/setup_notif_access_title" android:textStyle="bold" />
-                <TextView android:id="@+id/notifAccessStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
-            </LinearLayout>
-            <Button android:id="@+id/notifAccessGrant" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_grant" />
-        </LinearLayout>
-
-        <!-- Reading the screen (optional) -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:labelFor="@+id/readScreen"
-                    android:text="@string/setup_screen_title" android:textStyle="bold" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="@string/screen_optional" android:textSize="13sp"
-                    android:textColor="@color/status_optional" />
-            </LinearLayout>
-            <Switch android:id="@+id/readScreen" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:minWidth="48dp" android:minHeight="48dp"
-                android:layout_marginStart="12dp" />
-        </LinearLayout>
-
-        <!-- Controlling other apps (optional) -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/setup_control_title" android:textStyle="bold" />
-                <TextView android:id="@+id/controlStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
-            </LinearLayout>
-            <Button android:id="@+id/controlGrant" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_grant" />
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="@string/control_apps_title" android:textStyle="bold" />
-                <TextView android:id="@+id/controlAppsStatus" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:textSize="13sp" />
-            </LinearLayout>
-            <Button android:id="@+id/controlAppsChoose" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/btn_choose" />
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="10dp">
-            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:labelFor="@+id/sendPictures"
-                    android:text="@string/pictures_title" android:textStyle="bold" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="@string/pictures_optional" android:textSize="13sp"
-                    android:textColor="@color/status_optional" />
-            </LinearLayout>
-            <Switch android:id="@+id/sendPictures" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:minWidth="48dp" android:minHeight="48dp"
-                android:layout_marginStart="12dp" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp"
-            android:background="?android:attr/listDivider" android:layout_marginTop="20dp" />
-
-        <!-- Server -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/settings_title" android:textSize="22sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/settings_subtitle" android:textSize="14sp"
-            android:paddingTop="2dp" android:paddingBottom="16dp" />
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/label_host" />
-        <EditText android:id="@+id/host" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/hint_host"
-            android:inputType="textUri" android:autofillHints="" />
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/label_model" android:paddingTop="12dp" />
-        <EditText android:id="@+id/model" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/hint_model"
-            android:inputType="text" android:autofillHints="" />
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/label_token" android:paddingTop="12dp" />
-        <EditText android:id="@+id/token" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/hint_token"
-            android:inputType="textPassword" android:autofillHints="" />
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/label_instructions" android:paddingTop="12dp" />
-        <EditText android:id="@+id/instructions" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/hint_instructions"
-            android:inputType="textMultiLine|textCapSentences" android:minLines="3"
-            android:gravity="top" android:autofillHints="" />
-
-        <!-- Wake word -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/wake_section" android:textSize="22sp" android:textStyle="bold"
-            android:paddingTop="28dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/wake_subtitle" android:textSize="14sp"
-            android:paddingTop="2dp" android:paddingBottom="8dp" />
-
-        <Switch android:id="@+id/wakeEnabled" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/wake_enabled"
-            android:paddingTop="4dp" android:paddingBottom="8dp" />
-
-        <RadioGroup android:id="@+id/wakeMode" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical">
-            <RadioButton android:id="@+id/rbBuiltin" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/wake_builtin" />
-            <RadioButton android:id="@+id/rbCustom" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/wake_custom" />
-        </RadioGroup>
-
-        <EditText android:id="@+id/wakeUrl" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/wake_url_hint"
-            android:inputType="textUri" android:autofillHints="" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:paddingTop="4dp">
-            <Button android:id="@+id/importUrl" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:text="@string/wake_import_url" />
-            <Button android:id="@+id/pickFile" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:text="@string/wake_pick_file" />
-        </LinearLayout>
-        <TextView android:id="@+id/wakeStatus" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:textSize="13sp" android:paddingTop="4dp" />
-
-        <TextView android:id="@+id/thresholdLabel" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:paddingTop="12dp" />
-        <SeekBar android:id="@+id/threshold" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:max="100" />
-
-        <TextView android:id="@+id/debounceLabel" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:paddingTop="12dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/wake_debounce_hint" android:textSize="12sp" />
-        <SeekBar android:id="@+id/debounce" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:max="3" />
-
-        <TextView android:id="@+id/refractoryLabel" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:paddingTop="12dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/wake_refractory_hint" android:textSize="12sp" />
-        <SeekBar android:id="@+id/refractory" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:max="3000" />
-
-        <!-- Turn-taking (Silero VAD) -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/vad_section" android:textSize="22sp" android:textStyle="bold"
-            android:paddingTop="28dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/vad_subtitle" android:textSize="14sp"
-            android:paddingTop="2dp" android:paddingBottom="8dp" />
-
-        <Switch android:id="@+id/vadEnabled" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/vad_enabled"
-            android:paddingTop="4dp" android:paddingBottom="4dp" />
-
-        <TextView android:id="@+id/vadThresholdLabel" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:paddingTop="12dp" />
-        <SeekBar android:id="@+id/vadThreshold" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:max="100" />
-
-        <TextView android:id="@+id/followupLabel" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:paddingTop="12dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/vad_followup_hint" android:textSize="12sp" />
-        <SeekBar android:id="@+id/followup" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:max="8000" />
-
-        <TextView android:id="@+id/hangoverLabel" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:paddingTop="12dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/vad_hangover_hint" android:textSize="12sp" />
-        <SeekBar android:id="@+id/hangover" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:max="2000" />
-
-        <!-- Location (opt-in "near me" origin) -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/location_section" android:textSize="22sp" android:textStyle="bold"
-            android:paddingTop="28dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/location_subtitle" android:textSize="14sp"
-            android:paddingTop="2dp" android:paddingBottom="8dp" />
-
-        <Switch android:id="@+id/locationEnabled" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/location_share"
-            android:paddingTop="4dp" android:paddingBottom="4dp" />
-        <Switch android:id="@+id/locationPrecise" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/location_precise"
-            android:paddingTop="4dp" android:paddingBottom="8dp" />
-        <Button android:id="@+id/locationGrant" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/location_grant" />
-        <TextView android:id="@+id/locationStatus" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:textSize="13sp" android:paddingTop="4dp" />
-
-        <!-- Device tools (webhooks) -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/tools_section" android:textSize="22sp" android:textStyle="bold"
-            android:paddingTop="28dp" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/tools_subtitle" android:textSize="14sp"
-            android:paddingTop="2dp" android:paddingBottom="8dp" />
-
-        <Switch android:id="@+id/toolsEnabled" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/tools_enabled"
-            android:paddingTop="4dp" android:paddingBottom="8dp" />
-
-        <RadioGroup android:id="@+id/toolsRoute" android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-            <RadioButton android:id="@+id/routeWebhook" android:layout_width="match_parent"
-                android:layout_height="48dp" android:text="@string/tools_route_webhook" />
-            <RadioButton android:id="@+id/routeServer" android:layout_width="match_parent"
-                android:layout_height="48dp" android:text="@string/tools_route_server" />
-        </RadioGroup>
-
-        <LinearLayout android:id="@+id/webhookPanel" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="@string/tools_url_label" android:paddingTop="8dp" />
-            <TextView android:id="@+id/toolsUrl" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:textIsSelectable="true"
-                android:textSize="16sp" android:fontFamily="monospace" />
-
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="@string/tools_token_label" android:paddingTop="12dp" />
-            <TextView android:id="@+id/toolsToken" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:textSize="13sp"
-                android:fontFamily="monospace" />
-
-            <Button android:id="@+id/regenToken" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                android:text="@string/tools_regen" />
-        </LinearLayout>
-
-        <LinearLayout android:id="@+id/serverPanel" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical">
-            <TextView android:id="@+id/toolsLinkStatus" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:textSize="16sp"
-                android:paddingTop="8dp" android:paddingBottom="8dp" />
-            <TextView android:id="@+id/phoneCertificate" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:textSize="14sp"
-                android:paddingBottom="8dp" android:textIsSelectable="true" android:visibility="gone" />
-            <LinearLayout android:id="@+id/pairForm" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:orientation="vertical">
-                <Button android:id="@+id/scanPairing" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="@string/tools_scan" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:labelFor="@id/toolsServer" android:text="@string/tools_server_label"
-                    android:paddingTop="12dp" />
-                <EditText android:id="@+id/toolsServer" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:hint="@string/tools_server_hint"
-                    android:importantForAutofill="no" android:inputType="textUri" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:labelFor="@id/pairingCode" android:text="@string/tools_code_label"
-                    android:paddingTop="8dp" />
-                <EditText android:id="@+id/pairingCode" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:hint="@string/tools_code_hint"
-                    android:importantForAutofill="no"
-                    android:inputType="textCapCharacters|textNoSuggestions" />
-                <Button android:id="@+id/pair" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:text="@string/tools_pair" />
-            </LinearLayout>
-            <Button android:id="@+id/unpair" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/tools_unpair" />
-        </LinearLayout>
-
-        <Button android:id="@+id/save" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="24dp"
-            android:text="@string/action_save" />
+    <Button android:id="@+id/settingsButton" style="@style/PlainButton" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="12dp" android:drawableStart="@drawable/ic_menu" android:drawablePadding="12dp"
+        android:text="@string/settings_button" android:textColor="?android:attr/textColorPrimary" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
+        <TextView android:id="@+id/license" style="@style/Link" android:text="@string/license" />
+        <TextView android:id="@+id/feedback" style="@style/Link" android:text="@string/feedback" />
     </LinearLayout>
-</ScrollView>
+</LinearLayout>

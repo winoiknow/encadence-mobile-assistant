@@ -16,13 +16,12 @@
     <string name="connect_do">Connect</string>
     <string name="connect_busy">Connecting…</string>
     <string name="connect_model">Which assistant?</string>
-    <string name="connect_done">This phone is connected, for conversations and phone actions. Next, check the permissions below.</string>
-    <string name="connect_done_talk">This phone is connected for conversations. Next, check the permissions below.</string>
+    <string name="connect_done">This phone is connected, for conversations and phone actions.</string>
+    <string name="connect_done_talk">This phone is connected for conversations.</string>
     <string name="connect_half">Conversations are set up, but phone actions aren\'t yet.\n\n%1$s</string>
     <string name="connect_again">Try again</string>
     <string name="connect_later">Not now</string>
     <string name="connect_not_stored">Couldn\'t store the settings securely: %1$s</string>
-    <string name="setup_section">Setup &amp; permissions</string>
     <string name="setup_subtitle">Grant these once so the assistant works hands-free. Each shows when it\'s done.</string>
     <string name="setup_assistant_title">Digital assistant app</string>
     <string name="setup_mic_title">Microphone</string>
@@ -40,7 +39,7 @@
     <string name="control_apps_title">Apps it may control</string>
     <string name="control_apps_none">None chosen yet. Banking, password and sign-in code apps and Settings are always left out.</string>
     <string name="pictures_title">Autopilot (experimental)</string>
-    <string name="pictures_optional">Optional, at your own risk. Say \"on autopilot\", and a small model on your server does all the steps in an app you chose above. For that, pictures of the app go to your server while it works. Talk, or hold the orb, to stop it.</string>
+    <string name="pictures_optional">At your own risk. Say \"on autopilot\", and a small model on your server does all the steps in an app you chose above. For that, pictures of the app go to your server while it works. Talk, or hold the orb, to stop it.</string>
     <string name="btn_choose">Choose</string>
     <string name="calendar_optional">Optional. Lets the assistant read your calendar and add events.</string>
     <string name="notif_access_optional">Optional. What they say goes to your server when you ask for it. If Android calls it restricted: App info, ⋮, Allow restricted settings.</string>
@@ -55,8 +54,6 @@
     <string name="assistant_missing">Required — set as Digital assistant (enables wake word + boot restart)</string>
     <string name="btn_grant">Grant</string>
     <string name="btn_set">Set</string>
-    <string name="btn_fix">Fix</string>
-    <string name="btn_done">Done</string>
     <string name="wake_notif_title">Voice Assistant</string>
     <string name="wake_notif_text">Listening for the wake word</string>
     <string name="webhook_notif_title">Voice Assistant</string>
@@ -89,7 +86,6 @@
     <string name="voice_refused_key">The server didn\'t accept the token. Check it in the app\'s settings.</string>
     <string name="voice_refused_model">This token can\'t use that model. Check the model name in the app\'s settings.</string>
     <string name="voice_refused_certificate">The server didn\'t accept this phone\'s certificate. Ask an admin to reset it.</string>
-    <string name="tools_certificate">This phone\'s certificate\nCN: %1$s\nSerial: %2$s\nIssued by: %3$s\nValid until: %4$s</string>
     <string name="tools_link_connecting">Connecting to %1$s…</string>
     <string name="tools_link_removed">%1$s removed this phone. Pair it again to use tools.</string>
     <string name="tools_link_replaced">Another device is using this phone\'s pairing. Pair it again.</string>
@@ -100,7 +96,6 @@
     <string name="copied">Copied</string>
 
     <string name="settings_title">Server configuration</string>
-    <string name="settings_subtitle">Point the assistant at your speech2speech server. Stored on this device only.</string>
     <string name="label_host">Realtime endpoint</string>
     <string name="hint_host">wss://your-host:8765/v1/realtime</string>
     <string name="label_model">Model id</string>
@@ -113,18 +108,6 @@
     <string name="label_instructions">Standing instructions</string>
     <string name="hint_instructions">Need-to-know context for the assistant (your name, home, preferences). Sent at the start of every turn.</string>
 
-    <string name="overlay_section">Turn indicator overlay</string>
-    <string name="overlay_subtitle">Shows the assistant over any app, as a full view or a small floating orb: green listening, purple thinking, blue speaking. Needs “Display over other apps”.</string>
-    <string name="overlay_grant">Grant “Display over other apps”</string>
-    <string name="overlay_granted">Overlay permission granted</string>
-    <string name="overlay_not_granted">Overlay permission not granted</string>
-
-    <string name="battery_section">Background reliability</string>
-    <string name="battery_subtitle">Let the always-on listener survive battery optimization and overnight Doze. Without this the OS may kill wake-word detection.</string>
-    <string name="battery_grant">Allow unrestricted battery use</string>
-    <string name="battery_granted">Battery optimization disabled (unrestricted)</string>
-    <string name="battery_not_granted">Battery optimization active — listener may be killed</string>
-
     <string name="wake_section">Wake word</string>
     <string name="wake_enabled">Wake word detection</string>
     <string name="wake_subtitle">Choose the built-in keyword or supply a custom openWakeWord .onnx model. Stored on this device only.</string>
@@ -136,16 +119,13 @@
     <string name="wake_importing">Importing…</string>
     <string name="wake_imported">Custom model imported</string>
     <string name="wake_no_custom">No custom model imported yet</string>
-    <string name="wake_custom_active">Custom model active</string>
     <string name="wake_custom_unnamed">custom.onnx</string>
-    <string name="wake_custom_active_named">Active: %1$s · %2$d KB · loaded %3$s</string>
     <string name="wake_custom_missing">Custom “%1$s” selected, but the model file is missing — re-import it.</string>
     <string name="wake_debounce_label">Debounce (consecutive frames): %d</string>
     <string name="wake_debounce_hint">Higher rejects brief background spikes; slightly slower to fire.</string>
     <string name="wake_refractory_label">Post-turn settle: %d ms</string>
     <string name="wake_refractory_hint">Ignore the wake word for this long after a turn ends (prevents re-trigger loops).</string>
 
-    <string name="vad_section">Turn-taking (voice activity)</string>
     <string name="vad_subtitle">On-device Silero VAD ends the turn on real silence and keeps follow-ups seamless. Off = legacy fixed follow-up window.</string>
     <string name="vad_enabled">On-device VAD turn-taking</string>
     <string name="vad_followup_label">Follow-up window: %d ms</string>
@@ -156,6 +136,52 @@
     <string name="location_section">Location</string>
     <string name="location_subtitle">Share your location with the assistant so it can answer \"near me\" / nearby-place and recommendation requests. Sent to your server each session only while on. Off by default.</string>
     <string name="location_share">Share my location with the assistant</string>
-    <string name="location_precise">Precise location (off ≈ 1 km)</string>
-    <string name="location_grant">Grant location permission</string>
+    <string name="location_precise">Precise location</string>
+    <string name="location_grant">Location permission</string>
+
+    <!-- Start screen and settings pages -->
+    <string name="version">Version %1$s</string>
+    <string name="settings_button">Settings</string>
+    <string name="back">Back</string>
+    <string name="license">Apache License 2.0</string>
+    <string name="feedback">Problems or suggestions</string>
+    <string name="permissions_title">Permissions</string>
+    <string name="permissions_missing">The assistant still needs some permissions. Tap to see which.</string>
+    <string name="assistant_not_started_home">Android hasn\'t started the assistant. Restart the phone.</string>
+    <string name="server_status">● %1$s</string>
+    <string name="server_none">Not set yet</string>
+    <string name="server_not_set">Not connected yet</string>
+    <string name="server_checking">Checking the connection…</string>
+    <string name="server_connected">Connected</string>
+    <string name="server_unreachable">Disconnected. The server can\'t be reached. Tap to try again.</string>
+    <string name="server_full">The server is full right now. Tap to try again.</string>
+    <string name="server_key">Disconnected. The server didn\'t accept the token.</string>
+    <string name="server_model">Disconnected. This token can\'t use that model.</string>
+    <string name="server_certificate">Disconnected. The server didn\'t accept this phone\'s certificate. Ask an admin to reset it.</string>
+    <string name="certificate_title">This phone\'s certificate (mTLS)</string>
+    <string name="certificate_details">Name (CN): %1$s\nSerial: %2$s\nIssued by: %3$s\nValid until: %4$s</string>
+    <string name="certificate_none">None. The phone gets one by itself if the server uses device certificates.</string>
+    <string name="connect_next">Next, check the permissions.</string>
+    <string name="optional_section">Optional</string>
+    <string name="tuning_title">Tuning</string>
+    <string name="experimental_section">Experimental</string>
+    <string name="unsaved">Save your changes?</string>
+    <string name="discard">Don\'t save</string>
+    <string name="server_quick">The quick way: on the start screen, tap Scan setup code or Type setup code. That connects to your enCadence server and fills in everything here, except the standing instructions.</string>
+    <string name="location_precise_hint">Otherwise within about 1 km.</string>
+    <string name="location_optional">Only needed to share your location.</string>
+    <string name="wake_threshold_label">Detection threshold: %1$.2f</string>
+    <string name="wake_threshold_hint">Higher needs a clearer wake word; lower hears it more easily, but also by mistake.</string>
+    <string name="wake_needs_microphone">It can\'t listen yet. Allow the microphone in Settings, under Permissions.</string>
+    <string name="wake_url_missing">Enter a model URL first</string>
+    <string name="wake_import_failed">Import failed</string>
+    <string name="wake_custom_loaded">Your model: %1$s · %2$d KB · loaded %3$s</string>
+    <string name="vad_threshold_label">Speech threshold: %1$.2f</string>
+    <string name="vad_threshold_hint">Higher ignores more background noise, but may miss quiet speech.</string>
+    <string name="control_apps_first">First allow Control apps in Settings, under Permissions.</string>
+    <string name="autopilot_warning_title">Warning: experimental</string>
+    <string name="autopilot_agree">I agree</string>
+    <string name="autopilot_warning">Experimental features have to be installed on the server, and turned on for this device in the enCadence portal, by you or an admin.\n\nI understand that this is experimental and may result in unexpected behavior.</string>
+    <string name="tools_regenerated">Token regenerated</string>
+    <string name="tools_no_address">No reachable address. Connect to Wi-Fi or VPN.</string>
 </resources>
