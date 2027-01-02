@@ -57,6 +57,10 @@ class ScreenControl : AccessibilityService() {
         val look by lazy { packageName + pieces.joinToString("|") { "${it.label}${it.place.toShortString()}${it.node.isChecked}" }.hashCode() }
     }
 
+    /** What the assistant typed last, and what was in the field before. */
+    private class Draft(val packageName: String, val before: String, val text: String)
+    private var draft: Draft? = null
+
     /** A refusal, in words for the assistant. */
     private class Refused(message: String) : Exception(message)
 
@@ -91,8 +95,9 @@ class ScreenControl : AccessibilityService() {
             put("needs_spoken_yes", true)
             put("message", e.text)
             putJsonArray("top_of_screen") { e.top.forEach { add(it) } }
-            put("error", "Not sent yet. Say who it goes to, read the message word for word, ask whether to send it, and end your reply there. " +
-                "If the user says yes, tap the same button again. If they say anything else or nothing, don't.")
+            put("error", "It was NOT sent; don't say it was. Reply with only: To <name>: <the message word for word>. Send it? " +
+                "When the user says yes, tap the same button again: it's sent once that returns ok. If they want changes, type them with replace and tap it again. " +
+                "The user never has to tap anything for this, so don't ask them to.")
         }
     }
 
@@ -268,7 +273,8 @@ class ScreenControl : AccessibilityService() {
         val old = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
         val replace = args.text("replace") == "true"
         // Replacing a whole note or letter would be deleting it.
-        if (replace && old.isNotEmpty() && field.isMultiLine && !TurnUi.ask("Replace the text?", "in ${front.app}", "Yes, replace it", ASK_MS))
+        val ours = draft?.takeIf { it.packageName == front.packageName && it.text == old }
+        if (replace && old.isNotEmpty() && ours == null && field.isMultiLine && !TurnUi.ask("Replace the text?", "in ${front.app}", "Yes, replace it", ASK_MS))
             throw Refused("the user didn't agree to replacing the text")
         // Like a keyboard: what's selected is replaced, otherwise the text is added at the end.
         val from = field.textSelectionStart; val until = field.textSelectionEnd
@@ -280,6 +286,18 @@ class ScreenControl : AccessibilityService() {
         field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val set = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, now) }
         if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, set)) throw Refused("${front.app} didn't take the text")
+        draft = Draft(front.packageName, ours?.before ?: old, now)
+    }
+
+    /** Take a message back out of its field that the assistant typed and the user didn't want sent. */
+    @Synchronized
+    private fun clearDraft() {
+        val mine = draft ?: return
+        draft = null
+        val front = runCatching { front() }.getOrNull()?.takeIf { it.packageName == mine.packageName } ?: return
+        val field = front.pieces.firstOrNull { it.field && it.node.text?.toString() == mine.text }?.node ?: return
+        val set = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, mine.before) }
+        Log.i(TAG, "unsent message removed: ${field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, set)}")
     }
 
     /** The keyboard's enter key. It starts a search in one app and sends a message in the next. */
@@ -353,6 +371,9 @@ class ScreenControl : AccessibilityService() {
 
         /** What to do, or null if the user hasn't turned it on. */
         fun handle(args: JsonObject): JsonObject? = service?.run(args)
+
+        /** The user didn't agree to sending: leave nothing behind in the app. Returns at once. */
+        fun dropUnsent() { service?.let { s -> Thread { runCatching { s.clearDraft() } }.start() } }
 
         fun component(context: Context) = ComponentName(context, ScreenControl::class.java)
 

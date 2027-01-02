@@ -15,13 +15,19 @@ internal class SpokenYes(private val now: () -> Long = SystemClock::elapsedRealt
     private var answeringSince: Long? = null
     private var agreedAt: Long? = null
 
-    /** [what] is about to be sent; [text] has to be read aloud first. */
-    @Synchronized fun ask(what: String, text: String) { forget(); this.what = what; message = text }
+    /** [what] is about to be sent; [text] has to be read aloud first. Asking again about the same changes nothing. */
+    @Synchronized fun ask(what: String, text: String) {
+        if (this.what == what && agreedAt == null) return
+        forget(); this.what = what; message = text
+    }
+
+    /** Something was about to be sent and wasn't. */
+    val pending: Boolean @Synchronized get() = what != null
 
     /** Whether the user agreed to exactly [what]. This uses up the yes. */
     @Synchronized fun take(what: String): Boolean {
         val agreed = agreedAt?.let { this.what == what && now() - it <= USE_MS } ?: return false
-        forget()
+        if (agreed) forget() else readAgain()
         return agreed
     }
 
@@ -34,24 +40,33 @@ internal class SpokenYes(private val now: () -> Long = SystemClock::elapsedRealt
     @Synchronized fun speechStarted() {
         if (what == null || agreedAt != null || !readAloud()) return
         val end = until
-        if (end != null && now() > end + NOTICE_MS) forget() else if (end != null || answeringSince == null) answeringSince = now()
+        if (end != null && now() > end + NOTICE_MS) readAgain() else if (end != null || answeringSince == null) answeringSince = now()
+    }
+
+    /** The message was read, and the user let the time to answer pass. [maybe]: the phone may have heard them start. */
+    @Synchronized fun unanswered(maybe: Boolean = false): Boolean {
+        val end = until ?: return false
+        if (agreedAt != null) return false
+        val since = answeringSince
+        return if (since != null) now() - since > TRANSCRIPT_MS else now() > end + if (maybe) TRANSCRIPT_MS else NOTICE_MS
     }
 
     @Synchronized fun heard(text: String) {
         if (what == null || agreedAt != null) return
         val since = answeringSince
-        if (since != null && now() - since <= TRANSCRIPT_MS && isYes(text)) agreedAt = now() else forget()
+        if (since != null && now() - since <= TRANSCRIPT_MS && isYes(text)) agreedAt = now() else readAgain()
     }
 
     /** Typing takes longer than talking, so a typed answer only has to come after the message was read. */
     @Synchronized fun typed(text: String) {
         if (what == null || agreedAt != null) return
-        if (readAloud() && isYes(text)) agreedAt = now() else forget()
+        if (readAloud() && isYes(text)) agreedAt = now() else readAgain()
     }
 
-    @Synchronized fun forget() {
-        what = null; message = ""; said.clear(); until = null; answeringSince = null; agreedAt = null
-    }
+    /** That wasn't a yes. The assistant may read the message again and ask once more. */
+    private fun readAgain() { said.clear(); until = null; answeringSince = null; agreedAt = null }
+
+    @Synchronized fun forget() { what = null; message = ""; readAgain() }
 
     private fun readAloud(): Boolean {
         val wanted = words(message)
@@ -66,7 +81,7 @@ internal class SpokenYes(private val now: () -> Long = SystemClock::elapsedRealt
         const val ANSWER_MS = 3_000L
         /** The server needs a moment to notice speech. */
         private const val NOTICE_MS = 800L
-        private const val TRANSCRIPT_MS = 12_000L
+        private const val TRANSCRIPT_MS = 8_000L
         /** The assistant needs a moment to press Send after the yes. */
         private const val USE_MS = 30_000L
         private const val READ_SHARE = 0.8

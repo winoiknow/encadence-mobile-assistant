@@ -31,6 +31,7 @@ import com.homelab.voiceassistant.config.WakeConfig
 import com.homelab.voiceassistant.config.WebhookConfig
 import com.homelab.voiceassistant.location.DeviceLocation
 import com.homelab.voiceassistant.tools.MessageGuard
+import com.homelab.voiceassistant.tools.ScreenControl
 import com.homelab.voiceassistant.tools.SpokenYes
 import com.homelab.voiceassistant.tools.ToolRouter
 import com.homelab.voiceassistant.tools.ToolsLink
@@ -484,6 +485,10 @@ object ConversationController {
                     while (current()) {
                         delay(VAD_POLL_MS)
                         if (responseInFlight) continue // a new reply began; never close mid-response
+                        if (!TurnUi.typing && SpokenYes.shared.unanswered(maybe = (turnVad?.lastSpeechAtMs ?: 0L) > replyEndedAt)) {
+                            Log.i(TAG, "turn $myTurn: no answer to sending a message — closing")
+                            endTurn(); break
+                        }
                         val extended = TurnUi.extended
                         val normal = if (turnVad != null) followupGraceMs else FOLLOWUP_MS
                         val window = when {
@@ -543,6 +548,7 @@ object ConversationController {
         gating = false
         gatePreRoll.clear(); gatePreRollBytes = 0
         sessionCode = null
+        if (SpokenYes.shared.pending) ScreenControl.dropUnsent()
         SpokenYes.shared.forget()
         runCatching { ToolsLink.channel?.endConversation() }
         // VAD session is reused across turns (reset, not closed); just clear its streaming state.

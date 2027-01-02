@@ -208,7 +208,8 @@ pass them on.
   nothing and returns `needs_spoken_yes`, the `message` and the names at the `top_of_screen`. The agent says who it goes to,
   reads the message word for word and asks. The phone checks that the message was read aloud, and that the user started to
   answer within 3 seconds with a plain yes. Then the same tap sends it, once, if the message and the screen are unchanged.
-  Otherwise the message stays in its field, unsent. Without text to read, or with more than 600 characters, it asks on the screen.
+  After any other answer the agent can read it again and ask once more. After silence, or when the conversation ends, the
+  phone takes the text out of the field again. Without text to read, or with more than 600 characters, it asks on the screen.
 - Password fields are never filled in or read.
 
 ### Opening apps: what the user sees

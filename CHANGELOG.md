@@ -18,7 +18,8 @@ All notable changes to the GrapheneOS voice assistant app are documented here.
   off until you allow it in Android's accessibility settings, and no app is chosen at first. It never works in Settings,
   while the phone is locked or outside a conversation. Apps that look like banking, payment, password or sign-in code apps
   can't be chosen. Before it taps anything that could buy or delete, it asks you on the screen. Before it sends a message
-  it reads it aloud and waits for your spoken yes; say nothing for 3 seconds and it isn't sent.
+  it reads it aloud and waits for your spoken yes; say nothing for 3 seconds and it isn't sent: the text is taken out again and
+  the conversation ends.
 - "What does this say?" The assistant can read the text of the app you're looking at, once you turn on **Read the screen
   when asked** in the setup checklist. It shrinks to its orb and asks Android for the text once.
   It doesn't work while the phone is locked, and apps that forbid screenshots stay hidden from it. Many apps

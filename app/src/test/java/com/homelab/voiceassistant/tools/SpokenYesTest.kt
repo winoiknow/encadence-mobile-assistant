@@ -11,7 +11,7 @@ class SpokenYesTest {
     private val text = "I'll be late for the barbecue, about 5:30."
 
     private fun read(aloud: String = "To Stephen: “I’ll be late for the barbecue, about 5:30.” Shall I send it?") {
-        yes.ask("chat", text); yes.assistantSaid(aloud); yes.replyPlayed()
+        yes.forget(); yes.ask("chat", text); yes.assistantSaid(aloud); yes.replyPlayed()
     }
     private fun answer(after: Long, words: String) { time += after; yes.speechStarted(); time += 1_500; yes.heard(words) }
 
@@ -31,7 +31,7 @@ class SpokenYesTest {
     @Test fun `it takes a yes, after the message was read aloud`() {
         read(); answer(500, "No, wait."); assertFalse(yes.take("chat"))
         read("Your message to Stephen is ready. Shall I send it?"); answer(500, "Yes."); assertFalse(yes.take("chat"))
-        yes.ask("chat", text); answer(500, "Yes."); assertFalse(yes.take("chat"))
+        yes.forget(); yes.ask("chat", text); answer(500, "Yes."); assertFalse(yes.take("chat"))
         answer(500, "Yes."); assertFalse(yes.take("chat"))
     }
 
@@ -46,8 +46,25 @@ class SpokenYesTest {
 
     @Test fun `a noise doesn't buy more time`() {
         read(); time += 1_000; yes.speechStarted(); time += 5_000; yes.speechStarted(); yes.heard("Yes."); assertFalse(yes.take("chat"))
-        yes.ask("chat", text); yes.assistantSaid(text); yes.speechStarted(); time += 2_000; yes.replyPlayed()
+        yes.forget(); yes.ask("chat", text); yes.assistantSaid(text); yes.speechStarted(); time += 2_000; yes.replyPlayed()
         time += 20_000; yes.speechStarted(); yes.heard("Yes."); assertFalse(yes.take("chat"))
+    }
+
+    @Test fun `after a question the message can be read again, without pressing Send first`() {
+        read(); answer(500, "What's that?"); assertFalse(yes.take("chat"))
+        yes.assistantSaid("To Stephen: I'll be late for the barbecue, about 5:30. Send it?"); yes.replyPlayed()
+        answer(1_000, "Yes."); assertTrue(yes.take("chat"))
+    }
+
+    @Test fun `pressing Send twice before reading is one question`() {
+        yes.ask("chat", text); yes.assistantSaid(text); yes.ask("chat", text); yes.replyPlayed(); answer(500, "Yes."); assertTrue(yes.take("chat"))
+    }
+
+    @Test fun `silence is noticed after three seconds, but not while someone answers`() {
+        read(); time += 2_500; assertFalse(yes.unanswered()); time += 1_500; assertTrue(yes.unanswered()); assertFalse(yes.unanswered(maybe = true)); assertTrue(yes.pending)
+        read(); time += 2_000; yes.speechStarted(); time += 4_000; assertFalse(yes.unanswered()); yes.heard("Yes."); assertFalse(yes.unanswered())
+        read(); answer(500, "No."); time += 9_000; assertFalse(yes.unanswered())
+        read("It's ready. Send it?"); time += 9_000; assertFalse(yes.unanswered())
     }
 
     @Test fun `a typed yes has no hurry`() {
